@@ -1,0 +1,295 @@
+# Palawan rain outside of the rainy season: the same free NOAA rain map, November to April, every 20 minutes. Starts by itself when this file is saved.
+# If it is not ready: Actions, rain_dry, Run workflow. It goes on where it stopped.
+name: rain_dry
+on:
+  push:
+    paths: [".github/workflows/rain_dry.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: rain_dry
+jobs:
+  month:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {m: "2025-11", a: "2025-11-01", b: "2025-11-30"}
+          - {m: "2025-12", a: "2025-12-01", b: "2025-12-31"}
+          - {m: "2026-01", a: "2026-01-01", b: "2026-01-31"}
+          - {m: "2026-02", a: "2026-02-01", b: "2026-02-28"}
+          - {m: "2026-03", a: "2026-03-01", b: "2026-03-31"}
+          - {m: "2026-04", a: "2026-04-01", b: "2026-04-30"}
+          - {m: "2026-11", a: "2026-11-01", b: "2026-11-30"}
+          - {m: "2026-12", a: "2026-12-01", b: "2026-12-28"}
+          - {m: "2025-01", a: "2025-01-01", b: "2025-01-31"}
+          - {m: "2025-02", a: "2025-02-01", b: "2025-02-28"}
+          - {m: "2025-03", a: "2025-03-01", b: "2025-03-31"}
+          - {m: "2025-04", a: "2025-04-01", b: "2025-04-30"}
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install h5py numpy requests
+      - name: make the rain tables
+        timeout-minutes: 155
+        env:
+          RAIN_A: ${{ matrix.a }}
+          RAIN_B: ${{ matrix.b }}
+          RAIN_OUT: out_dry/${{ matrix.m }}
+        run: |
+          mkdir -p "$RAIN_OUT"
+          cat > /tmp/rain.py <<'RAINEND'
+          # Free rain map of NOAA, made from the Himawari-9 satellite: cuts out Palawan and writes down the rain at some places.
+          # Data: NOAA Enterprise Rain Rate (RRQPE), NOAA Open Data Dissemination. Changed: cut out and rounded.
+          # 1) looks at one file: what is inside, how many MB are needed  -> report.txt
+          # 2) all pictures from A to B, every 20 minutes                -> points_YYYY-MM-DD.csv, map_YYYY-MM-DD.npz
+          import csv, datetime as dt, io, math, os, re, sys, time, traceback
+          from concurrent.futures import ProcessPoolExecutor
+          import h5py, numpy as np, requests
+
+          BASE = os.environ.get("RAIN_BASE", "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com")
+          DIR = "Himawari-9/AHI-L2-FLDK-RainfallRate"
+          A, B = os.environ.get("RAIN_A", "2026-11-28"), os.environ.get("RAIN_B", "2026-12-27")   # days in UTC
+          BOX = (7.5, 12.6, 116.6, 121.4)                 # south, north, west, east
+          POINTS = [("p01", 12.0, 120.2), ("p02", 11.2, 119.42), ("p03", 11.18, 119.4), ("p04", 10.82, 119.5), ("p05", 10.85, 121.03), ("p06", 10.32, 119.34), ("p07", 10.19, 118.9), ("p08", 10.02, 118.81), ("p09", 9.99, 118.97), ("p10", 9.78, 118.73), ("p11", 9.74, 118.76), ("p12", 9.72, 118.46), ("p13", 9.66, 118.7), ("p14", 9.28, 118.43), ("p15", 9.02, 117.65), ("p16", 8.97, 118.0), ("p17", 8.79, 117.84), ("p18", 8.59, 117.4), ("p19", 8.57, 117.42), ("p20", 8.5, 117.44), ("p21", 8.27, 117.22), ("p22", 7.99, 117.06)]
+          OUT = os.environ.get("RAIN_OUT", "out_dry/test")   # one folder for each month
+          T0 = time.time()
+          MAX_S = 5.2 * 3600                              # stop in time, the next start goes on where this one ended
+          S = None
+
+
+          def get(url, **k):
+              global S
+              S = S or requests.Session()
+              for i in range(4):
+                  try:
+                      r = S.get(url, timeout=60, **k)
+                      if r.status_code in (200, 206):
+                          return r
+                      if r.status_code in (403, 404):
+                          raise FileNotFoundError("HTTP %d %s" % (r.status_code, url))
+                      err = "HTTP %d" % r.status_code
+                  except requests.RequestException as e:
+                      err = str(e)
+                  time.sleep(2 + 4 * i)
+              raise OSError(err)
+
+
+          class Remote(io.RawIOBase):
+              """A file on the internet: only the pieces that are needed are loaded."""
+              BLOCK = 256 * 1024
+
+              def __init__(self, url, size):
+                  self.url, self.size, self.pos, self.c, self.loaded = url, size, 0, {}, 0
+
+              def readable(self): return True
+              def seekable(self): return True
+              def tell(self): return self.pos
+
+              def seek(self, o, w=0):
+                  self.pos = o if w == 0 else self.pos + o if w == 1 else self.size + o
+                  return self.pos
+
+              def readinto(self, b):
+                  n = min(len(b), self.size - self.pos)
+                  if n <= 0:
+                      return 0
+                  k0, k1 = self.pos // self.BLOCK, (self.pos + n - 1) // self.BLOCK
+                  need = [k for k in range(k0, k1 + 1) if k not in self.c]
+                  while need:                             # neighbours in one question
+                      j = 1
+                      while j < len(need) and need[j] == need[0] + j:
+                          j += 1
+                      lo, hi = need[0] * self.BLOCK, min((need[j - 1] + 1) * self.BLOCK, self.size) - 1
+                      r = get(self.url, headers={"Range": "bytes=%d-%d" % (lo, hi)})
+                      if r.status_code != 206 or len(r.content) != hi - lo + 1:
+                          raise OSError("no pieces from this server")
+                      self.loaded += len(r.content)
+                      for i in range(j):
+                          self.c[need[0] + i] = r.content[i * self.BLOCK:(i + 1) * self.BLOCK]
+                      need = need[j:]
+                  d = b"".join(self.c[k] for k in range(k0, k1 + 1))
+                  o = self.pos - k0 * self.BLOCK
+                  b[:n] = d[o:o + n]
+                  self.pos += n
+                  return n
+
+
+          def files(day):
+              x = get("%s/?list-type=2&prefix=%s/%s/" % (BASE, DIR, day.replace("-", "/"))).text
+              out = {}
+              for key, size in re.findall(r"<Key>([^<]+\.nc)</Key>.*?<Size>(\d+)</Size>", x, re.S):
+                  m = re.search(r"_s(\d{12})", key)
+                  if m:
+                      out[m[1]] = (key, int(size))        # the newest version of a time wins
+              return out
+
+
+          def pixel(lat, lon):
+              """Himawari full disk, 2 km: (row, column) from 0"""
+              la, lo = math.radians(lat), math.radians(lon - 140.7)
+              c = math.atan(0.993305616 * math.tan(la))
+              r = 6356.7523 / math.sqrt(1 - 0.00669438444 * math.cos(c) ** 2)
+              r1 = 42164 - r * math.cos(c) * math.cos(lo)
+              r2, r3 = -r * math.cos(c) * math.sin(lo), r * math.sin(c)
+              rn = math.sqrt(r1 * r1 + r2 * r2 + r3 * r3)
+              f = 20466275 / 65536
+              return 2749.5 + math.degrees(math.asin(-r3 / rn)) * f, 2749.5 + math.degrees(math.atan(-r2 / r1)) * f
+
+
+          def find(h):
+              """name of the rain table"""
+              c = []
+              h.visititems(lambda n, o: c.append((n, o.shape)) if isinstance(o, h5py.Dataset) and len(o.shape) >= 2 and o.shape[-1] >= 5000 and o.shape[-2] >= 5000 else None)
+              good = [n for n, s in c if re.search(r"rrqpe|rain", n, re.I) and not re.search(r"dqf|qual|flag|lat|lon|prob", n, re.I)]
+              if not good:
+                  raise ValueError("no rain table, only " + str(c))
+              return sorted(good, key=len)[0]
+
+
+          def window(d, r0, r1, c0, c1):
+              x = d[(0,) * (len(d.shape) - 2) + (slice(r0, r1), slice(c0, c1))]
+              one = lambda k: np.asarray(d.attrs[k]).ravel()[0] if k in d.attrs else None
+              bad = np.zeros(x.shape, bool)
+              if str(np.asarray(d.attrs.get("_Unsigned", b"")).ravel()[0]).lower().find("true") >= 0:
+                  x = x.astype("u%d" % x.dtype.itemsize)
+              for k in ("_FillValue", "missing_value"):
+                  if one(k) is not None:
+                      bad |= x == np.asarray(one(k)).astype(x.dtype)
+              y = x.astype("f4")
+              if one("scale_factor") is not None:
+                  y = y * float(one("scale_factor")) + float(one("add_offset") or 0)
+              y[bad | ~np.isfinite(y) | (y < 0) | (y > 500)] = np.nan
+              return y
+
+
+          def flags(h, r0, r1, c0, c1):
+              """quality of every pixel: 0 = good, else the bits of DQF. 255 = not known"""
+              if "DQF" not in h:
+                  return np.full((r1 - r0, c1 - c0), 255, "u1")
+              return np.asarray(h["DQF"][..., r0:r1, c0:c1]).astype("u1")
+
+
+          def limits():
+              p = [pixel(a, o) for a in (BOX[0], BOX[1]) for o in (BOX[2], BOX[3])]
+              return int(min(x[0] for x in p)), int(max(x[0] for x in p)) + 2, int(min(x[1] for x in p)), int(max(x[1] for x in p)) + 2
+
+
+          def one(job):
+              t, key, size = job
+              try:
+                  f = Remote(BASE + "/" + key, size)
+                  r0, r1, c0, c1 = limits()
+                  with h5py.File(f, "r") as h:
+                      w, q = window(h[find(h)], r0, r1, c0, c1), flags(h, r0, r1, c0, c1)
+                  return t, w, f.loaded, "", q
+              except Exception as e:
+                  return t, None, 0, str(e)[:200], None
+
+
+          def report():
+              L = ["Report " + dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")]
+              day = B
+              fs = files(day)
+              L.append("%d pictures on %s" % (len(fs), day))
+              t = sorted(fs)[len(fs) // 3]
+              key, size = fs[t]
+              f, s = Remote(BASE + "/" + key, size), time.time()
+              r0, r1, c0, c1 = limits()
+              L.append("%s, %.1f MB" % (key, size / 1e6))
+              with h5py.File(f, "r") as h:
+                  L.append("top: " + str({k: str(v)[:90] for k, v in h.attrs.items()}))
+                  h.visititems(lambda n, o: L.append("  %s %s %s chunks %s %s" % (n, o.shape, o.dtype, o.chunks, {k: str(v)[:60] for k, v in o.attrs.items() if not k.startswith("DIMENSION") and k not in ("REFERENCE_LIST", "CLASS", "NAME")}))
+                               if isinstance(o, h5py.Dataset) else None)
+                  n = find(h)
+                  b0 = f.loaded
+                  w = window(h[n], r0, r1, c0, c1)
+                  L.append("rain table: %s, window rows %d-%d columns %d-%d" % (n, r0, r1, c0, c1))
+                  L.append("loaded: %.2f MB in all, %.2f MB for the table, %.1f s" % (f.loaded / 1e6, (f.loaded - b0) / 1e6, time.time() - s))
+                  L.append("window: no data %.1f %%, rain %.1f %%, highest %.1f mm/h" % (100 * np.isnan(w).mean(), 100 * (np.nan_to_num(w) > 0.1).mean(), np.nanmax(w) if not np.isnan(w).all() else -1))
+                  q = flags(h, r0, r1, c0, c1)
+                  L.append("quality flags in the window (value: pixels, of them with rain): " + str({int(v): (int((q == v).sum()), int(((q == v) & (np.nan_to_num(w) > 0.1)).sum())) for v in np.unique(q)}))
+                  if "DQF" in h:
+                      L.append("what the flags mean: " + str({k: str(v) for k, v in h["DQF"].attrs.items() if k in ("long_name", "flag_masks", "flag_values", "flag_meanings", "comments")})[:1500])
+                  ll = {}
+                  h.visititems(lambda k, o: ll.update({re.search(r"lat|lon", k, re.I)[0].lower(): k}) if isinstance(o, h5py.Dataset) and re.search(r"(^|/)(lat|lon|latitude|longitude)$", k, re.I) and len(o.shape) == 2 and o.shape[-1] >= 5000 else None)
+                  if len(ll) == 2:                        # the file knows its own places: is my calculation right?
+                      a, o = (np.asarray(h[ll[k]][r0:r1, c0:c1], "f8") for k in ("lat", "lon"))
+                      for c, la, lo in POINTS[:3] + POINTS[-1:]:
+                          i = np.unravel_index(np.nanargmin((a - la) ** 2 + (o - lo) ** 2), a.shape)
+                          p = pixel(la, lo)
+                          L.append("place %s: calculated %.1f %.1f, file %d %d" % (c, p[0], p[1], i[0] + r0, i[1] + c0))
+                  else:
+                      L.append("no latitude and longitude tables in the file")
+              return "\n".join(L), f.loaded
+
+
+          def write_day(day, res):
+              r0, r1, c0, c1 = limits()
+              res = sorted((x for x in res if x[1] is not None), key=lambda x: x[0])
+              if not res:                                 # nothing loaded: no empty file, so the next start tries this day again
+                  return
+              with open("%s/points_%s.csv" % (OUT, day), "w", newline="") as fh:
+                  w = csv.writer(fh)
+                  w.writerow(["utc"] + ["%s_%s" % (p[0], k) for p in POINTS for k in ("at", "5km", "15km", "flag")])
+                  for t, m, _, _, qf in res:
+                      row = [t]
+                      for _, la, lo in POINTS:
+                          i, j = (int(round(v)) for v in pixel(la, lo))
+                          i, j = i - r0, j - c0
+                          for q in (0, 1, 4):             # the pixel, then the highest value around it
+                              z = m[max(i - q, 0):i + q + 1, max(j - q, 0):j + q + 1]
+                              row.append("" if z.size == 0 or np.isnan(z).all() else "%.1f" % np.nanmax(z))
+                          row.append(int(qf[i, j]))
+                      w.writerow(row)
+              if res:                                     # small maps: mm/h x 4, 255 = no data
+                  a = np.stack([np.where(np.isnan(x[1]), 255, np.clip(np.nan_to_num(x[1]) * 4, 0, 254)).round().astype("u1") for x in res])
+                  np.savez_compressed("%s/map_%s.npz" % (OUT, day), t=np.array([x[0] for x in res]), m=a, box=np.array([r0, r1, c0, c1]))
+
+
+          def main():
+              os.makedirs(OUT, exist_ok=True)
+              try:
+                  txt, loaded = report()
+              except Exception:
+                  txt, loaded = "REPORT FAILED\n" + traceback.format_exc(), 0
+              print(txt, flush=True)
+              log = [txt, ""]
+              step = 20
+              d, end = dt.date.fromisoformat(A), dt.date.fromisoformat(B)
+              with ProcessPoolExecutor(int(os.environ.get("RAIN_N", 8))) as ex:
+                  while d <= end:
+                      day = str(d)
+                      d += dt.timedelta(1)
+                      if os.path.exists("%s/points_%s.csv" % (OUT, day)):
+                          continue
+                      if time.time() - T0 > MAX_S:
+                          log.append("time is over at " + day + ", start again to go on")
+                          break
+                      try:
+                          fs = files(day)
+                          res = list(ex.map(one, [(t,) + fs[t] for t in sorted(fs) if int(t[10:12]) % step == 0]))
+                          write_day(day, res)
+                          bad = [x for x in res if x[1] is None]
+                          log.append("%s: %d pictures, %d failed, %.0f MB, %.0f s%s" % (day, len(res) - len(bad), len(bad), sum(x[2] for x in res) / 1e6, time.time() - T0, " " + bad[0][3] if bad else ""))
+                      except Exception as e:
+                          log.append("%s: FAILED %s" % (day, str(e)[:200]))
+                      print(log[-1], flush=True)
+              open(OUT + "/report.txt", "w").write("\n".join(log) + "\n")
+
+
+          if __name__ == "__main__":
+              main()
+          RAINEND
+          python -W ignore /tmp/rain.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_dry
+          git diff --cached --quiet && exit 0
+          git commit -m "rain tables ${{ matrix.m }}"
+          for i in $(seq 1 15); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
