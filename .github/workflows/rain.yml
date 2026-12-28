@@ -30,7 +30,7 @@ jobs:
           A, B = os.environ.get("RAIN_A", "2026-11-28"), os.environ.get("RAIN_B", "2026-12-27")   # days in UTC
           BOX = (7.5, 12.6, 116.6, 121.4)                 # south, north, west, east
           POINTS = [("p01", 12.0, 120.2), ("p02", 11.2, 119.42), ("p03", 11.18, 119.4), ("p04", 10.82, 119.5), ("p05", 10.85, 121.03), ("p06", 10.32, 119.34), ("p07", 10.19, 118.9), ("p08", 10.02, 118.81), ("p09", 9.99, 118.97), ("p10", 9.78, 118.73), ("p11", 9.74, 118.76), ("p12", 9.72, 118.46), ("p13", 9.66, 118.7), ("p14", 9.28, 118.43), ("p15", 9.02, 117.65), ("p16", 8.97, 118.0), ("p17", 8.79, 117.84), ("p18", 8.59, 117.4), ("p19", 8.57, 117.42), ("p20", 8.5, 117.44), ("p21", 8.27, 117.22), ("p22", 7.99, 117.06)]
-          OUT = "out"
+          OUT = "out10"                                   # second run (Dec 28): every 10 minutes, with the quality flags of NOAA
           T0 = time.time()
           MAX_S = 5.2 * 3600                              # stop in time, the next start goes on where this one ended
           S = None
@@ -129,16 +129,23 @@ jobs:
               x = d[(0,) * (len(d.shape) - 2) + (slice(r0, r1), slice(c0, c1))]
               one = lambda k: np.asarray(d.attrs[k]).ravel()[0] if k in d.attrs else None
               bad = np.zeros(x.shape, bool)
-              for k in ("_FillValue", "missing_value"):
-                  if one(k) is not None:
-                      bad |= x == one(k)
               if str(np.asarray(d.attrs.get("_Unsigned", b"")).ravel()[0]).lower().find("true") >= 0:
                   x = x.astype("u%d" % x.dtype.itemsize)
+              for k in ("_FillValue", "missing_value"):
+                  if one(k) is not None:
+                      bad |= x == np.asarray(one(k)).astype(x.dtype)
               y = x.astype("f4")
               if one("scale_factor") is not None:
                   y = y * float(one("scale_factor")) + float(one("add_offset") or 0)
               y[bad | ~np.isfinite(y) | (y < 0) | (y > 500)] = np.nan
               return y
+
+
+          def flags(h, r0, r1, c0, c1):
+              """quality of every pixel: 0 = good, else the bits of DQF. 255 = not known"""
+              if "DQF" not in h:
+                  return np.full((r1 - r0, c1 - c0), 255, "u1")
+              return np.asarray(h["DQF"][..., r0:r1, c0:c1]).astype("u1")
 
 
           def limits():
@@ -152,10 +159,10 @@ jobs:
                   f = Remote(BASE + "/" + key, size)
                   r0, r1, c0, c1 = limits()
                   with h5py.File(f, "r") as h:
-                      w = window(h[find(h)], r0, r1, c0, c1)
-                  return t, w, f.loaded, ""
+                      w, q = window(h[find(h)], r0, r1, c0, c1), flags(h, r0, r1, c0, c1)
+                  return t, w, f.loaded, "", q
               except Exception as e:
-                  return t, None, 0, str(e)[:200]
+                  return t, None, 0, str(e)[:200], None
 
 
           def report():
@@ -178,8 +185,12 @@ jobs:
                   L.append("rain table: %s, window rows %d-%d columns %d-%d" % (n, r0, r1, c0, c1))
                   L.append("loaded: %.2f MB in all, %.2f MB for the table, %.1f s" % (f.loaded / 1e6, (f.loaded - b0) / 1e6, time.time() - s))
                   L.append("window: no data %.1f %%, rain %.1f %%, highest %.1f mm/h" % (100 * np.isnan(w).mean(), 100 * (np.nan_to_num(w) > 0.1).mean(), np.nanmax(w) if not np.isnan(w).all() else -1))
+                  q = flags(h, r0, r1, c0, c1)
+                  L.append("quality flags in the window (value: pixels, of them with rain): " + str({int(v): (int((q == v).sum()), int(((q == v) & (np.nan_to_num(w) > 0.1)).sum())) for v in np.unique(q)}))
+                  if "DQF" in h:
+                      L.append("what the flags mean: " + str({k: str(v) for k, v in h["DQF"].attrs.items() if k in ("long_name", "flag_masks", "flag_values", "flag_meanings", "comments")})[:1500])
                   ll = {}
-                  h.visititems(lambda k, o: ll.update({re.search(r"lat|lon", k, re.I)[0].lower(): k}) if isinstance(o, h5py.Dataset) and re.search(r"(^|/)(lat|lon)(itude)?$", k, re.I) and len(o.shape) == 2 and o.shape[-1] >= 5000 else None)
+                  h.visititems(lambda k, o: ll.update({re.search(r"lat|lon", k, re.I)[0].lower(): k}) if isinstance(o, h5py.Dataset) and re.search(r"(^|/)(lat|lon|latitude|longitude)$", k, re.I) and len(o.shape) == 2 and o.shape[-1] >= 5000 else None)
                   if len(ll) == 2:                        # the file knows its own places: is my calculation right?
                       a, o = (np.asarray(h[ll[k]][r0:r1, c0:c1], "f8") for k in ("lat", "lon"))
                       for c, la, lo in POINTS[:3] + POINTS[-1:]:
@@ -194,10 +205,12 @@ jobs:
           def write_day(day, res):
               r0, r1, c0, c1 = limits()
               res = sorted((x for x in res if x[1] is not None), key=lambda x: x[0])
+              if not res:                                 # nothing loaded: no empty file, so the next start tries this day again
+                  return
               with open("%s/points_%s.csv" % (OUT, day), "w", newline="") as fh:
                   w = csv.writer(fh)
-                  w.writerow(["utc"] + ["%s_%s" % (p[0], k) for p in POINTS for k in ("at", "5km", "15km")])
-                  for t, m, _, _ in res:
+                  w.writerow(["utc"] + ["%s_%s" % (p[0], k) for p in POINTS for k in ("at", "5km", "15km", "flag")])
+                  for t, m, _, _, qf in res:
                       row = [t]
                       for _, la, lo in POINTS:
                           i, j = (int(round(v)) for v in pixel(la, lo))
@@ -205,10 +218,11 @@ jobs:
                           for q in (0, 1, 4):             # the pixel, then the highest value around it
                               z = m[max(i - q, 0):i + q + 1, max(j - q, 0):j + q + 1]
                               row.append("" if z.size == 0 or np.isnan(z).all() else "%.1f" % np.nanmax(z))
+                          row.append(int(qf[i, j]))
                       w.writerow(row)
               if res:                                     # small maps: mm/h x 4, 255 = no data
                   a = np.stack([np.where(np.isnan(x[1]), 255, np.clip(np.nan_to_num(x[1]) * 4, 0, 254)).round().astype("u1") for x in res])
-                  np.savez_compressed("%s/map_%s.npz" % (OUT, day), t=np.array([x[0] for x in res]), m=a, box=np.array([r0, r1, c0, c1]))
+                  np.savez_compressed("%s/map_%s.npz" % (OUT, day), t=np.array([x[0] for x in res]), m=a, q=np.stack([x[4] for x in res]), box=np.array([r0, r1, c0, c1]))
 
 
           def main():
@@ -219,7 +233,7 @@ jobs:
                   txt, loaded = "REPORT FAILED\n" + traceback.format_exc(), 0
               print(txt, flush=True)
               log = [txt, ""]
-              step = 10 if loaded < 12e6 else 30          # big pieces: only every 30 minutes
+              step = 10
               d, end = dt.date.fromisoformat(A), dt.date.fromisoformat(B)
               if txt.startswith("REPORT FAILED"):
                   d = end + dt.timedelta(1)
@@ -252,4 +266,4 @@ jobs:
         if: always()
         run: |
           git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
-          git add out && (git diff --cached --quiet || git commit -m "rain tables") && git push
+          git add out10 && (git diff --cached --quiet || (git commit -m "rain tables, every 10 minutes" && git pull --rebase --autostash && git push))
