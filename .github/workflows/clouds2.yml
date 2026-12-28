@@ -1,0 +1,291 @@
+# Looks at the clouds over 4 rains in Palawan with several views of the Himawari-9 satellite. Starts by itself when this file is saved.
+name: clouds2
+on:
+  push:
+    paths: [".github/workflows/clouds2.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: clouds2
+jobs:
+  clouds2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install h5py numpy requests
+      - name: cut out the clouds
+        timeout-minutes: 150
+        run: |
+          cat > /tmp/clouds2.py <<'CLOUDSEND'
+          # Second part: looks at the clouds over 4 rains in Palawan with several views of the Himawari-9 satellite.
+          # Data: NOAA Open Data Dissemination, bucket noaa-himawari9 (pictures of all bands, cloud height, phase, mask). Changed: cut out.
+          # Result: out_clouds/report.txt and one small file for every rain
+          import datetime as dt, io, math, os, re, time, traceback
+          from concurrent.futures import ThreadPoolExecutor
+          import h5py, numpy as np, requests
+
+          BASE = os.environ.get("CLOUD_BASE", "https://noaa-himawari9.s3.amazonaws.com")
+          OUT, N = "out_clouds2", 30                       # N = pixels of 2 km on every side of the place
+          BANDS = {3: "005-B11", 5: "020-B11", 6: "020-B11", 7: "020-B14", 9: "020-B11", 10: "020-B12", 11: "020-B12", 13: "020-B12", 15: "020-B12"}
+          # place, latitude, longitude, start and end of the rain in UTC
+          EVENTS = [("p18", 8.59, 117.40, "2026-12-11 05:00", "2026-12-11 05:30"), ("p07", 10.19, 118.90, "2026-11-30 06:30", "2026-11-30 07:00"),
+                    ("p18", 8.59, 117.40, "2026-12-26 08:00", "2026-12-26 09:30"), ("p07", 10.19, 118.90, "2026-12-06 05:30", "2026-12-06 06:00")]
+          F = 20466275 / 65536
+          LOG, S = [], requests.Session()
+          S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=40))
+
+
+          def say(x):
+              LOG.append(str(x))
+              print(x, flush=True)
+
+
+          def get(url, **k):
+              err = ""
+              for i in range(4):
+                  try:
+                      r = S.get(url, timeout=90, **k)
+                      if r.status_code in (200, 206):
+                          return r
+                      if r.status_code in (403, 404):
+                          raise FileNotFoundError("HTTP %d %s" % (r.status_code, url))
+                      err = "HTTP %d" % r.status_code
+                  except requests.RequestException as e:
+                      err = str(e)
+                  time.sleep(1 + 3 * i)
+              raise OSError(err)
+
+
+          def names(prefix):
+              x = get(BASE + "/?list-type=2&max-keys=1000&prefix=" + prefix).text
+              return [(a, int(b)) for a, b in re.findall(r"<Key>([^<]+\.nc)</Key>.*?<Size>(\d+)</Size>", x, re.S)]
+
+
+          def pixel(lat, lon):
+              """row and column (from 0) in the full disk of 5500 x 5500"""
+              la, lo = math.radians(lat), math.radians(lon - 140.7)
+              c = math.atan(0.993305616 * math.tan(la))
+              r = 6356.7523 / math.sqrt(1 - 0.00669438444 * math.cos(c) ** 2)
+              r1 = 42164 - r * math.cos(c) * math.cos(lo)
+              r2, r3 = -r * math.cos(c) * math.sin(lo), r * math.sin(c)
+              rn = math.sqrt(r1 * r1 + r2 * r2 + r3 * r3)
+              return 2749.5 + math.degrees(math.asin(-r3 / rn)) * F, 2749.5 + math.degrees(math.atan(-r2 / r1)) * F
+
+
+          def load(key):
+              return h5py.File(io.BytesIO(get(BASE + "/" + key).content), "r")
+
+
+          def scaled(d, x=None):
+              x = d[...] if x is None else x
+              at = {k: np.asarray(v).ravel()[0] for k, v in d.attrs.items() if k in ("scale_factor", "add_offset", "_FillValue", "missing_value")}
+              y = x.astype("f8") * float(at.get("scale_factor", 1)) + float(at.get("add_offset", 0))
+              for k in ("_FillValue", "missing_value"):
+                  if k in at:
+                      y[x == at[k]] = np.nan
+              return y
+
+
+          def axes(h):
+              """angles of a tile in radian: x to the east, y to the north"""
+              x, y = scaled(h["x"]), scaled(h["y"])
+              u = 1e-6 if max(np.nanmax(abs(x)), np.nanmax(abs(y))) > 10 else 1.0
+              return x * u, y * u
+
+
+          def main_table(h):
+              c = []
+              h.visititems(lambda n, o: c.append((-o.size, n)) if isinstance(o, h5py.Dataset) and len(o.shape) == 2 else None)
+              return min(c)[1]
+
+
+          def extents(t, b):
+              """which tile lies where"""
+              k = names("AHI-L2-FLDK-ISatSS/%s/OR_HFD-%s-M1C%02d-T" % (t.strftime("%Y/%m/%d/%H%M"), BANDS[b], b))
+
+              def one(q):
+                  try:
+                      with load(q[0]) as h:
+                          x, y = axes(h)
+                          return re.search(r"-T(\d+)_", q[0])[1], (np.nanmin(x), np.nanmax(x), np.nanmin(y), np.nanmax(y))
+                  except Exception as e:
+                      return "bad", str(e)[:100]
+              with ThreadPoolExecutor(16) as ex:
+                  r = dict(ex.map(one, k))
+              if "bad" in r:
+                  say("band %d: a tile could not be read: %s" % (b, r.pop("bad")))
+              return r
+
+
+          def box(ext, lat, lon):
+              """angles of the 61 x 61 pixels, and the tiles that hold them"""
+              r, c = (int(round(v)) for v in pixel(lat, lon))
+              ay = -np.radians((np.arange(r - N, r + N + 1) - 2749.5) / F)
+              ax = np.radians((np.arange(c - N, c + N + 1) - 2749.5) / F)
+              p = math.radians(1 / F)
+              return ax, ay, [k for k, (x0, x1, y0, y1) in ext.items() if x0 - p < ax[-1] and x1 + p > ax[0] and y0 - p < ay[0] and y1 + p > ay[-1]]
+
+
+          def band(t, b, ext, lat, lon):
+              ax, ay, tl = box(ext, lat, lon)
+              s = 4 if b == 3 else 1
+              p = math.radians(1 / F)
+              off = (np.arange(s) - (s - 1) / 2) / s * p
+              gx, gy = (ax[:, None] + off[None]).ravel(), (ay[:, None] - off[None]).ravel()
+              out = np.full((len(gy), len(gx)), np.nan)
+              pre = "AHI-L2-FLDK-ISatSS/%s/OR_HFD-%s-M1C%02d-T" % (t.strftime("%Y/%m/%d/%H%M"), BANDS[b], b)
+              for k in tl:
+                  for key, _ in names(pre + k + "_")[:1]:
+                      with load(key) as h:
+                          x, y = axes(h)
+                          v = scaled(h[main_table(h)])
+                          ix, iy = np.abs(gx[:, None] - x[None]).argmin(1), np.abs(gy[:, None] - y[None]).argmin(1)
+                          okx, oky = np.abs(gx - x[ix]) < p / s, np.abs(gy - y[iy]) < p / s
+                          w = v[np.ix_(iy, ix)]
+                          m = oky[:, None] & okx[None] & ~np.isnan(w)
+                          out[m] = w[m]
+              if s == 1:
+                  return out, None
+              q = out.reshape(len(ay), s, len(ax), s).transpose(0, 2, 1, 3).reshape(len(ay), len(ax), -1)
+              return q.mean(2), q.std(2)
+
+
+          def pack(a, b):
+              k = 10000 if b <= 6 else 100                # brightness x 10000, temperature in K x 100
+              return np.where(np.isnan(a), -32768, np.clip(np.nan_to_num(a) * k, -32000, 32000)).round().astype("i2")
+
+
+          class Remote(io.RawIOBase):
+              """a big file: only the pieces that are needed are loaded"""
+              B = 512 * 1024
+
+              def __init__(self, url, size):
+                  self.url, self.size, self.pos, self.c, self.loaded = url, size, 0, {}, 0
+
+              def readable(self): return True
+              def seekable(self): return True
+              def tell(self): return self.pos
+
+              def seek(self, o, w=0):
+                  self.pos = o if w == 0 else self.pos + o if w == 1 else self.size + o
+                  return self.pos
+
+              def readinto(self, b):
+                  n = min(len(b), self.size - self.pos)
+                  if n <= 0:
+                      return 0
+                  k0, k1 = self.pos // self.B, (self.pos + n - 1) // self.B
+                  for k in range(k0, k1 + 1):
+                      if k not in self.c:
+                          r = get(self.url, headers={"Range": "bytes=%d-%d" % (k * self.B, min((k + 1) * self.B, self.size) - 1)})
+                          self.c[k] = r.content
+                          self.loaded += len(r.content)
+                  d = b"".join(self.c[k] for k in range(k0, k1 + 1))
+                  o = self.pos - k0 * self.B
+                  b[:n] = d[o:o + n]
+                  self.pos += n
+                  return n
+
+
+          def products(t, lat, lon, show=False):
+              """cloud height, phase and mask: all tables of the full disk that are not places or flags"""
+              r, c = (int(round(v)) for v in pixel(lat, lon))
+              res = {}
+              for key, size in names("AHI-L2-FLDK-Clouds/%s/AHI-C" % t.strftime("%Y/%m/%d/%H%M")):
+                  f = Remote(BASE + "/" + key, size)
+                  with h5py.File(f, "r") as h:
+                      c2 = []
+                      h.visititems(lambda n, o: c2.append(n) if isinstance(o, h5py.Dataset) and o.shape[-2:] == (5500, 5500) else None)
+                      if show:
+                          say("%s, %.0f MB, tables: %s" % (key.split("/")[-1], size / 1e6, [(n, str(h[n].dtype), {k: str(v)[:70] for k, v in h[n].attrs.items() if k in ("long_name", "units", "scale_factor", "flag_meanings")}) for n in c2]))
+                      for n in c2:
+                          if re.search(r"lat|lon|dqf|qual|flag|unc|err|cost|prob", n, re.I):
+                              continue
+                          if not re.search(r"hght|height|temp|pres|opt|cod|reff|rad|emis|phase|type|mask", n, re.I):
+                              continue
+                          d = h[n]
+                          x = d[(0,) * (len(d.shape) - 2) + (slice(r - N, r + N + 1), slice(c - N, c + N + 1))]
+                          res[re.search(r"AHI-(\w+?)_", key)[1] + "_" + n.replace("/", "_")] = scaled(d, x).astype("f4")
+                  if show:
+                      say("  loaded %.1f MB" % (f.loaded / 1e6))
+              return res
+
+
+          def main():
+              os.makedirs(OUT, exist_ok=True)
+              T0 = time.time()
+              t0 = dt.datetime(2026, 12, 23, 8, 0)
+              ext = {}
+              try:
+                  with load(names("AHI-L2-FLDK-ISatSS/%s/OR_HFD-020-B12-M1C13-T" % t0.strftime("%Y/%m/%d/%H%M"))[0][0]) as h:
+                      say("one tile: " + str({k: str(v)[:60] for k, v in h.attrs.items()})[:2500])
+                      h.visititems(lambda n, o: say("  %s %s %s %s" % (n, getattr(o, "shape", ""), getattr(o, "dtype", ""), {k: str(v)[:60] for k, v in o.attrs.items()})) if isinstance(o, h5py.Dataset) else None)
+                  for b in BANDS:
+                      ext[b] = extents(t0, b) if b in (3, 13) else ext[13] if 13 in ext else extents(t0, 13)
+                      ext.setdefault(13, ext[b] if b != 3 else extents(t0, 13))
+                      a = box(ext[b], 8.27, 117.22)[2]
+                      say("band %d: %d tiles, Bugsuk lies in %s" % (b, len(ext[b]), a))
+              except Exception:
+                  say("REPORT PROBLEM\n" + traceback.format_exc())
+              for no, (p, la, lo, a, b) in enumerate(EVENTS, 1):
+                  a, b = dt.datetime.fromisoformat(a), dt.datetime.fromisoformat(b)
+                  for kind, back in (("rain", 0),):
+                      t, T = a - dt.timedelta(days=back, minutes=120), []
+                      while t <= b - dt.timedelta(days=back) + dt.timedelta(minutes=30):
+                          T.append(t)
+                          t += dt.timedelta(minutes=10)
+                      fn = "%s/%02d_%s_%s.npz" % (OUT, no, p, kind)
+                      if os.path.exists(fn):
+                          continue
+
+                      def job(q):
+                          try:
+                              return q, band(q[0], q[1], ext[q[1]], la, lo), ""
+                          except Exception as e:
+                              return q, None, str(e)[:120]
+                      Q = [(x, k) for x in T for k in BANDS]
+                      M = np.full((len(T), len(BANDS) + 1, 2 * N + 1, 2 * N + 1), -32768, "i2")
+                      bad = []
+                      with ThreadPoolExecutor(24) as ex:
+                          for (x, k), v, e in ex.map(job, Q):
+                              if v is None:
+                                  bad.append(e)
+                                  continue
+                              i, j = T.index(x), list(BANDS).index(k)
+                              M[i, j] = pack(v[0], k)
+                              if v[1] is not None:
+                                  M[i, len(BANDS)] = pack(v[1], k)
+
+                      def pj(x):
+                          try:
+                              return x, products(x, la, lo), ""
+                          except Exception as e:
+                              return x, {}, str(e)[:120]
+                      H = {}
+                      T3 = []                              # the big height files are left out: 797 MB each, too slow
+                      with ThreadPoolExecutor(6) as ex:
+                          for x, d, e in ex.map(pj, T3):
+                              if e:
+                                  bad.append(e)
+                              for n, v in d.items():
+                                  H.setdefault("%s__%s" % (n, x.strftime("%H%M")), v)
+                      np.savez_compressed(fn, t=np.array([x.strftime("%Y%m%d%H%M") for x in T]), bands=np.array(list(BANDS) + [103]), m=M, place=np.array([la, lo]), **H)
+                      z = M[:, list(BANDS).index(13)].astype(float)
+                      z[z == -32768] = np.nan
+                      say("%02d %s %s: %d times, %d problems%s, coldest 10.4 band within 60 km %.1f K, at the place %.1f to %.1f K, %.0f s" % (
+                          no, p, kind, len(T), len(bad), " (" + bad[0] + ")" if bad else "", np.nanmin(z) / 100 if not np.isnan(z).all() else -1,
+                          np.nanmin(z[:, N, N]) / 100 if not np.isnan(z[:, N, N]).all() else -1, np.nanmax(z[:, N, N]) / 100 if not np.isnan(z[:, N, N]).all() else -1, time.time() - T0))
+                      open(OUT + "/report.txt", "w").write("\n".join(LOG) + "\n")
+              open(OUT + "/report.txt", "w").write("\n".join(LOG) + "\n")
+
+
+          if __name__ == "__main__":
+              main()
+          CLOUDSEND
+          python -W ignore /tmp/clouds2.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_clouds2 && (git diff --cached --quiet || (git commit -m "clouds of 4 rains" && git pull --rebase --autostash && git push))
