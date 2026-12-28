@@ -1,0 +1,33 @@
+2026-10, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2026-10-01: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 662 MB loaded, 18 s, file 0.35 MB
+2026-10-02: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 662 MB loaded, 17 s, file 0.46 MB
+2026-10-03: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 699 MB loaded, 17 s, file 0.44 MB
+2026-10-04: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 700 MB loaded, 18 s, file 0.48 MB
+2026-10-05: 10 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 703 MB loaded, 17 s, file 0.49 MB
+2026-10-06: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 747 MB loaded, 17 s, file 0.49 MB
+2026-10-07: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 756 MB loaded, 17 s, file 0.50 MB
+2026-10-08: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 759 MB loaded, 18 s, file 0.48 MB
+2026-10-09: 10 problems (2300 band 3: no tiles; 2300 band 5: no tiles) | rain files 0 of 31 | 731 MB loaded, 17 s, file 0.47 MB
+2026-10-10: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 733 MB loaded, 17 s, file 0.51 MB
+2026-10-11: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 712 MB loaded, 18 s, file 0.45 MB
+2026-10-12: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 703 MB loaded, 18 s, file 0.51 MB
+2026-10-13: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 695 MB loaded, 18 s, file 0.46 MB
+2026-10-14: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 704 MB loaded, 17 s, file 0.47 MB
+2026-10-15: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 713 MB loaded, 18 s, file 0.55 MB
+2026-10-16: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 721 MB loaded, 18 s, file 0.54 MB
+2026-10-17: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 683 MB loaded, 17 s, file 0.49 MB
+2026-10-18: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 704 MB loaded, 17 s, file 0.49 MB
+2026-10-19: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 699 MB loaded, 17 s, file 0.48 MB
+2026-10-20: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 683 MB loaded, 18 s, file 0.45 MB
+2026-10-21: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 701 MB loaded, 17 s, file 0.43 MB
+2026-10-22: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 722 MB loaded, 17 s, file 0.49 MB
+2026-10-23: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 730 MB loaded, 18 s, file 0.51 MB
+2026-10-24: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 731 MB loaded, 17 s, file 0.38 MB
+2026-10-25: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 712 MB loaded, 17 s, file 0.49 MB
+2026-10-26: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 681 MB loaded, 17 s, file 0.39 MB
+2026-10-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 711 MB loaded, 18 s, file 0.51 MB
+2026-10-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 696 MB loaded, 17 s, file 0.43 MB
+2026-10-29: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 716 MB loaded, 17 s, file 0.53 MB
+2026-10-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 708 MB loaded, 17 s, file 0.48 MB
+2026-10-31: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 734 MB loaded, 17 s, file 0.48 MB
+ready, 9 minutes, 22 GB
