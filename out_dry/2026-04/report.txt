@@ -1,0 +1,80 @@
+Report 2026-12-28 22:30 UTC
+142 pictures on 2026-04-30
+Himawari-9/AHI-L2-FLDK-RainfallRate/2026/04/30/08/RRQPE-AHI-INST_v1r1_h09_s202604300800204_e202604300809398_c202604300814106.nc, 68.3 MB
+top: {'Conventions': "b'CF-1.6'", 'Metadata_Conventions': "b'CF-1.6, Unidata Dataset Discovery v1.0'", 'standard_name_vocabulary': "b'CF Standard Name Table v76'", 'institution': "b'DOC/NOAA/NESDIS/OSPO > Office of Satellite and Product Operations, NESDIS, NOAA, U.S. De", 'naming_authority': "b'gov.noaa.nesdis.ncei'", 'processing_level': "b'NOAA Level 2'", 'production_site': "b'NCCF'", 'production_environment': "b'N/A'", 'sensor_band_identifier': "b'08,10,11,14,15'", 'sensor_band_central_radiation_wavelength': "b'6.2um,7.3um,8.4um,11.2um,12.3um'", 'platform': "b'Himawari 9'", 'platform_type': "b'Geostationary'", 'instrument': "b'AHI'", 'project': "b'NESDIS Common Cloud Framework'", 'references': "b'N/A'", 'resolution': "b'2km at nadir'", 'time_coverage_start': "b'2026-04-30T08:00:20Z'", 'time_coverage_end': "b'2026-04-30T08:09:39Z'", 'date_created': "b'2026-04-30T08:14:10Z'", 'geospatial_lat_min': '[-81.051]', 'geospatial_lat_max': '[81.051]', 'geospatial_lon_min': '[-139.1873]', 'geospatial_lon_max': '[59.4782]', 'geospatial_lat_units': "b'degrees_north'", 'geospatial_lon_units': "b'degrees_east'", 'creator_name': "b'DOC/NOAA/NESDIS/STAR > Rainfall Rate Algorithm Team, Center for Satellite Application an", 'creator_email': "b'bob.kuligowski@noaa.gov'", 'history': "b'Enterprise RRQPE Algorithm v1r1.1'", 'creator_url': "b'http://www.star.nesdis.noaa.gov'", 'title': "b'RRQPE_AHI_INST'", 'metadata_link': "b'RRQPE-AHI-INST_v1r1_h09_s202604300800204_e202604300809398_c202604300814106.nc'", 'publisher_name': "b'DOC/NOAA/NESDIS/OSPO > Office of Satellite and Product Operations, NESDIS, NOAA, U.S. De", 'publisher_email': "b'espcoperations@noaa.gov'", 'publisher_url': "b'http://www.ospo.noaa.gov'", 'cdm_data_type': "b'Image'", 'summary': "b'Rain Rate produced by NOAA/NESDIS/OSPO from the geostationary IR sensors. The Rainfall R", 'source': "b'L1b, NWP GFS, MWCOMB'", 'keywords': "b'Atmosphere > Precipitation > Precipitation Rate'", 'keywords_vocabulary': "b'NASA Global Change Master Directory (GCMD) Science Keywords'", '_NCProperties': "b'version=2,netcdf=4.7.0,hdf5=1.10.8,'", 'id': "b'fa9105b6-f6e4-4d4b-81b4-452c8e707b8b'"}
+  Columns (5500,) >f4 chunks None {'_Netcdf4Dimid': '5'}
+  DQF (5500, 5500) int8 chunks (200, 200) {'_Netcdf4Coordinates': '[1 0]', 'long_name': "b'Rainfall Rate - QPE output quality flags (0-No/1-Yes): Bit", 'standard_name': "b'status_flag'", '_FillValue': '[-1]'}
+  Diag (5500, 5500) int8 chunks (200, 200) {'_Netcdf4Coordinates': '[1 0]', 'long_name': "b'Rainfall Rate - QPE diagnostic flags'", 'standard_name': "b'status_flag'", '_FillValue': '[-128]'}
+  Latitude (5500, 5500) float32 chunks (200, 200) {'_Netcdf4Coordinates': '[6 5]', 'long_name': "b'Latitude'", '_FillValue': '[-999.]', 'units': "b'degrees_north'", 'valid_range': '[-90.  90.]', 'comments': "b'Pixel latitude in field Latitude (degree)'"}
+  Longitude (5500, 5500) float32 chunks (200, 200) {'_Netcdf4Coordinates': '[6 5]', 'long_name': "b'Longitude'", '_FillValue': '[-999.]', 'units': "b'degrees_east'", 'valid_range': '[-180.  180.]', 'comments': "b'Pixel longitude in field Longitude (degree)'"}
+  NumQAVals () int32 chunks None {'long_name': "b'Number of QA flag values'", 'units': "b'1'"}
+  PQI (5500, 5500) int16 chunks (200, 200) {'_Netcdf4Coordinates': '[1 0]', 'long_name': "b'Rainfall Rate - QPE output diagnostic data'", '_FillValue': '[-1]'}
+  QA_Bit0_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 0 set to 1: Bad rai", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit1_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 1 set to 1: Zenith ", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit2_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 2 set to 1: Bad inp", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit3_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 3 set to 1: Bad inp", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit4_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 4 set to 1: Bad inp", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit5_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 5 set to 1: Bad inp", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit6_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 6 set to 1: Retriev", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Bit7_Set () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag Bit 7 set to 1: Maximum", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  QA_Value_0 () float32 chunks None {'long_name': "b'Percent of retrievals with QA flag value of 0: Good rainra", '_FillValue': '[-999.]', 'valid_range': '[  0. 100.]', 'units': "b'%'"}
+  RRQPE (5500, 5500) int16 chunks (200, 200) {'_Netcdf4Coordinates': '[1 0]', 'long_name': "b'Rainfall Rate - Quantitative Precipitation Estimate'", '_FillValue': '[-999]', 'scale_factor': '[0.1]', 'add_offset': '[0.]', 'valid_range': '[   0 1000]', 'standard_name': "b'rainfall_rate'", 'units': "b'mm h-1'", 'ancillary_variables': "b'PQI, DQF, Diag'"}
+  Rows (5500,) >f4 chunks None {'_Netcdf4Dimid': '6'}
+  StartColumn () int32 chunks None {'long_name': "b'Start column index'", 'units': "b'1'"}
+  StartRow () int32 chunks None {'long_name': "b'Start row index'", 'units': "b'1'"}
+  TotalRainArea () int32 chunks None {'long_name': "b'Total rain area (pixels in image with rain > 1 mm/hour)'", '_FillValue': '[0]', 'units': "b'1'"}
+  TotalRainVol () float32 chunks None {'long_name': "b'Total rain volume (total rain in rain area)'", '_FillValue': '[0.]', 'units': "b'mm/h'"}
+  TotalRetrievals () int32 chunks None {'long_name': "b'Total number of pixels where retrieval was attempted'", '_FillValue': '[0]', 'units': "b'1'"}
+  latitude_bounds (2,) float32 chunks None {'long_name': "b'latitude range where good quality rainfall rate QPE data i", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  number_of_LZA_bounds (2,) >f4 chunks None {'_Netcdf4Dimid': '3'}
+  number_of_SZA_bounds (2,) >f4 chunks None {'_Netcdf4Dimid': '4'}
+  number_of_lat_bounds (2,) >f4 chunks None {'_Netcdf4Dimid': '2'}
+  quality_information () uint8 chunks None {'long_name': "b'total number of retrievals, percentage of optimal retrieva", 'total_number_retrievals': '[22945630]', 'percentage_optimal_retrievals': '[60.004246]', 'percentage_bad_retrievals': '[39.995754]'}
+  quantitative_local_zenith_angle () float32 chunks None {'bound': "b'quantitative_local_zenith_angle_bounds'", 'long_name': "b'threshold angle between the line of sight to the satellite", 'standard_name': "b'platform_zenith_angle'", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  quantitative_local_zenith_angle_bounds (2,) float32 chunks None {'long_name': "b'latitude range where good quality rainfall rate QPE data i", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  retrieval_local_zenith_angle () float32 chunks None {'bound': "b'retrieval_local_zenith_angle_bounds'", 'long_name': "b'threshold angle between the line of sight to the satellite", 'standard_name': "b'platform_zenith_angle'", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  retrieval_local_zenith_angle_bounds (2,) float32 chunks None {'long_name': "b'local zenith angle degree range where good or degraded qua", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  solar_zenith_angle () float32 chunks None {'bound': "b'solar_zenith_angle_bounds'", 'long_name': "b'threshold angle between the line of sight to the sun and t", 'standard_name': "b'solar_zenith_angle'", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  solar_zenith_angle_bounds (2,) float32 chunks None {'long_name': "b'solar zenith angle degree range where good quality rainfal", '_FillValue': '[-999.]', 'units': "b'degree'"}
+  x (5500,) >f4 chunks None {'_Netcdf4Dimid': '0'}
+  y (5500,) >f4 chunks None {'_Netcdf4Dimid': '1'}
+rain table: RRQPE, window rows 2069-2345 columns 1481-1738
+loaded: 14.29 MB in all, 0.26 MB for the table, 3.4 s
+window: no data 0.0 %, rain 0.1 %, highest 5.6 mm/h
+quality flags in the window (value: pixels, of them with rain): {0: (70932, 90)}
+what the flags mean: {'long_name': "b'Rainfall Rate - QPE output quality flags (0-No/1-Yes): Bit 0 : Bad rain rate retrieval; Bit 1 : Local zenith angle block-out zone; Bit 2 : Bad input data for 1st rain / no rain predictor; Bit 3 : Bad input data for 2nd rain / no rain predictor; Bit 4 : Bad input data for 1st rain rate predictor; Bit 5 : Bad input data for 2nd rain rate predictor; Bit 6 : Retrieval coefficients missing; Bit 7 : Focal plane temperature above threshold'"}
+place p01: calculated 2101.9 1674.3, file 2102 1674
+place p02: calculated 2144.8 1632.6, file 2145 1633
+place p03: calculated 2145.9 1631.5, file 2146 1631
+place p22: calculated 2317.4 1505.7, file 2317 1506
+
+2026-04-01: 70 pictures, 0 failed, 949 MB, 35 s
+2026-04-02: 70 pictures, 0 failed, 967 MB, 67 s
+2026-04-03: 70 pictures, 0 failed, 982 MB, 99 s
+2026-04-04: 70 pictures, 0 failed, 942 MB, 131 s
+2026-04-05: 70 pictures, 0 failed, 954 MB, 163 s
+2026-04-06: 70 pictures, 0 failed, 978 MB, 196 s
+2026-04-07: 69 pictures, 0 failed, 941 MB, 226 s
+2026-04-08: 70 pictures, 0 failed, 969 MB, 258 s
+2026-04-09: 69 pictures, 0 failed, 962 MB, 290 s
+2026-04-10: 69 pictures, 0 failed, 942 MB, 320 s
+2026-04-11: 70 pictures, 0 failed, 955 MB, 351 s
+2026-04-12: 70 pictures, 0 failed, 948 MB, 382 s
+2026-04-13: 70 pictures, 0 failed, 936 MB, 413 s
+2026-04-14: 70 pictures, 0 failed, 940 MB, 443 s
+2026-04-15: 70 pictures, 0 failed, 961 MB, 473 s
+2026-04-16: 70 pictures, 0 failed, 961 MB, 504 s
+2026-04-17: 70 pictures, 0 failed, 990 MB, 536 s
+2026-04-18: 70 pictures, 0 failed, 936 MB, 566 s
+2026-04-19: 70 pictures, 0 failed, 970 MB, 597 s
+2026-04-20: 70 pictures, 0 failed, 981 MB, 629 s
+2026-04-21: 70 pictures, 0 failed, 971 MB, 661 s
+2026-04-22: 69 pictures, 0 failed, 938 MB, 693 s
+2026-04-23: 70 pictures, 0 failed, 946 MB, 723 s
+2026-04-24: 70 pictures, 0 failed, 953 MB, 755 s
+2026-04-25: 70 pictures, 0 failed, 962 MB, 787 s
+2026-04-26: 70 pictures, 0 failed, 978 MB, 819 s
+2026-04-27: 70 pictures, 0 failed, 990 MB, 852 s
+2026-04-28: 70 pictures, 0 failed, 959 MB, 883 s
+2026-04-29: 70 pictures, 0 failed, 940 MB, 914 s
+2026-04-30: 70 pictures, 0 failed, 999 MB, 947 s
