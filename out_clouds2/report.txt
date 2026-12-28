@@ -1,0 +1,18 @@
+one tile: {'_NCProperties': "b'version=1|netcdflibversion=4.6.1|hdf5libversion=1.10.4'", 'title': "b'Sectorized Full Disk Imagery'", 'ICD_version': "b'SE-08_7034704_GS_AWIPS_Ext_ICD_RevB.3'", 'Conventions': "b'CF-1.7'", 'production_location': "b'STAR'", 'product_name': "b'HFD-020-B12-M1C13'", 'channel_id': '[13]', 'central_wavelength': '[10.41]', 'satellite_id': "b'GOES-H9'", 'abi_mode': "b'1'", 'source_scene': "b'Full Disk'", 'product_center_latitude': '[0.]', 'product_center_longitude': '[140.7]', 'periodicity': '[10]', 'projection': "b'fixedgrid_projection'", 'bit_depth': '[16]', 'source_spatial_resolution': '[2.]', 'request_spatial_resolution': '[2.]', 'start_date_time': "b'2026357080000'", 'number_product_tiles': '[88]', 'tile_center_latitude': '[-999.]', 'tile_center_longitude': '[-999.]', 'product_tile_width': '[550]', 'product_tile_height': '[550]', 'product_rows': '[5500]', 'product_columns': '[5500]', 'pixel_x_size': '[2.]', 'pixel_y_size': '[2.]', 'tile_row_offset': '[0]', 'tile_column_offset': '[1100]', 'satellite_latitude': '[0.]', 'satellite_longitude': '[140.7]', 'satellite_altitude': '[35785831.]'}
+  Sectorized_CMI (550, 550) int16 {'DIMENSION_LIST': '[array([<HDF5 object reference>], dtype=object)\n array([<HDF', 'standard_name': "b'brightness_temperature'", 'units': "b'kelvin'", 'add_offset': '[69.]', 'scale_factor': '[0.06420898]', 'grid_mapping': "b'fixedgrid_projection'"}
+  fixedgrid_projection () int32 {'grid_mapping_name': "b'geostationary'", 'latitude_of_projection_origin': '[0.]', 'longitude_of_projection_origin': '[140.7]', 'semi_major': '[6378137.]', 'semi_minor': '[6356752.31414]', 'perspective_point_height': '[35785831.]', 'sweep_angle_axis': "b'y'"}
+  x (550,) int16 {'CLASS': "b'DIMENSION_SCALE'", 'NAME': "b'x'", '_Netcdf4Dimid': '0', 'REFERENCE_LIST': '[(<HDF5 object reference>, 1)]', 'standard_name': "b'projection_x_coordinate'", 'units': "b'microradian'", 'add_offset': '[-153719.91730804]', 'scale_factor': '[55.8879903]'}
+  y (550,) int16 {'CLASS': "b'DIMENSION_SCALE'", 'NAME': "b'y'", '_Netcdf4Dimid': '1', 'REFERENCE_LIST': '[(<HDF5 object reference>, 0)]', 'standard_name': "b'projection_y_coordinate'", 'units': "b'microradian'", 'add_offset': '[153719.91730804]', 'scale_factor': '[-55.8879903]'}
+band 3: 88 tiles, Bugsuk lies in ['037']
+band 5: 88 tiles, Bugsuk lies in ['037']
+band 6: 88 tiles, Bugsuk lies in ['037']
+band 7: 88 tiles, Bugsuk lies in ['037']
+band 9: 88 tiles, Bugsuk lies in ['037']
+band 10: 88 tiles, Bugsuk lies in ['037']
+band 11: 88 tiles, Bugsuk lies in ['037']
+band 13: 88 tiles, Bugsuk lies in ['037']
+band 15: 88 tiles, Bugsuk lies in ['037']
+01 p18 rain: 19 times, 0 problems, coldest 10.4 band within 60 km 204.1 K, at the place 233.9 to 285.4 K, 6 s
+02 p07 rain: 19 times, 0 problems, coldest 10.4 band within 60 km 207.8 K, at the place 270.2 to 292.2 K, 12 s
+03 p18 rain: 25 times, 0 problems, coldest 10.4 band within 60 km 265.0 K, at the place 282.2 to 294.9 K, 16 s
+04 p07 rain: 19 times, 0 problems, coldest 10.4 band within 60 km 222.3 K, at the place 254.3 to 292.2 K, 22 s
