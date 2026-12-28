@@ -1,0 +1,289 @@
+# Small test of the daytime satellite pictures over Palawan, 5 days. Starts by itself when this file is saved.
+name: day
+on:
+  push:
+    paths: [".github/workflows/day.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: day
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install h5py numpy requests
+      - name: run
+        run: |
+          cat > /tmp/day.py <<'DAYEND'
+          # SMALL TEST of the daytime pictures over Palawan: how thick is the cloud (band 3), how big are the drops (bands 5 and 6), how cold is the top (band 13).
+          # Data: NOAA Open Data Dissemination, bucket noaa-himawari9. Changed: cut out, averaged to 2 km, rounded.
+          # Result: out_day/report.txt and one small file a day. Bands 3, 5, 6 = the numbers of the file x 200 (not corrected for the sun), band 13 = (K - 160) x 1.5
+          import collections, datetime as dt, io, math, os, re, time, traceback, urllib.parse
+          from concurrent.futures import ThreadPoolExecutor
+          import h5py, numpy as np, requests
+
+          BASE = os.environ.get("CLOUD_BASE", "https://noaa-himawari9.s3.amazonaws.com")
+          OUT = os.environ.get("CLOUD_OUT", "out_day")
+          DAYS = os.environ.get("CLOUD_DAYS", "2026-10-27 2026-08-17 2026-06-30 2025-10-09 2024-10-13").split()
+          BANDS = [3, 5, 6, 13]
+          SQ = 15                                          # pixels of 2 km on every side of a place
+          PLACES = [("p03", 11.18, 119.4), ("p09", 9.99, 118.97), ("p08", 10.02, 118.81), ("p12", 9.72, 118.46), ("p07", 10.19, 118.9), ("p18", 8.59, 117.4)]
+          MAX_S = 60 * 60
+          F = 20466275 / 65536
+          LOG, S, LOAD = [], requests.Session(), collections.Counter()
+          S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=40))
+
+
+          def say(x):
+              LOG.append(str(x))
+              print(x, flush=True)
+              open(OUT + "/report.txt", "w").write("\n".join(LOG) + "\n")
+
+
+          def get(url, **k):
+              err = ""
+              for i in range(4):
+                  try:
+                      r = S.get(url, timeout=120, **k)
+                      if r.status_code in (200, 206):
+                          return r
+                      if r.status_code in (403, 404):
+                          raise FileNotFoundError("HTTP %d %s" % (r.status_code, url))
+                      err = "HTTP %d" % r.status_code
+                  except requests.RequestException as e:
+                      err = str(e)
+                  time.sleep(1 + 3 * i)
+              raise OSError(err)
+
+
+          def names(prefix):
+              """all files with this first part of the name, also more than 1000"""
+              out, more = [], ""
+              while True:
+                  x = get(BASE + "/?list-type=2&max-keys=1000&prefix=" + prefix + more).text
+                  out += [(a, int(b)) for a, b in re.findall(r"<Key>([^<]+\.nc)</Key>.*?<Size>(\d+)</Size>", x, re.S)]
+                  t = re.search(r"<NextContinuationToken>([^<]+)<", x)
+                  if not t:
+                      return out
+                  more = "&continuation-token=" + urllib.parse.quote(t[1], safe="")
+
+
+          def folder(t):
+              return "AHI-L2-FLDK-ISatSS/" + t.strftime("%Y/%m/%d/%H%M") + "/"
+
+
+          def pixel(lat, lon):
+              """row and column (from 0) in the full disk of 5500 x 5500"""
+              la, lo = math.radians(lat), math.radians(lon - 140.7)
+              c = math.atan(0.993305616 * math.tan(la))
+              r = 6356.7523 / math.sqrt(1 - 0.00669438444 * math.cos(c) ** 2)
+              r1 = 42164 - r * math.cos(c) * math.cos(lo)
+              r2, r3 = -r * math.cos(c) * math.sin(lo), r * math.sin(c)
+              rn = math.sqrt(r1 * r1 + r2 * r2 + r3 * r3)
+              return 2749.5 + math.degrees(math.asin(-r3 / rn)) * F, 2749.5 + math.degrees(math.atan(-r2 / r1)) * F
+
+
+          def load(key):
+              b = get(BASE + "/" + key).content
+              LOAD["bytes"] += len(b)
+              return h5py.File(io.BytesIO(b), "r")
+
+
+          def scaled(d):
+              x = d[...]
+              at = {k: np.asarray(v).ravel()[0] for k, v in d.attrs.items() if k in ("scale_factor", "add_offset", "_FillValue", "missing_value")}
+              # numbers without a sign can be saved as numbers with a sign
+              if str(d.attrs.get("_Unsigned", "")).strip("b'").lower() == "true" and x.dtype.kind == "i":
+                  x = x.view("u%d" % x.dtype.itemsize)
+                  for k in ("_FillValue", "missing_value"):
+                      if k in at:
+                          at[k] = np.asarray(at[k]).astype("i%d" % x.dtype.itemsize).view(x.dtype)[()]
+              y = x.astype("f4" if x.ndim == 2 else "f8") * float(at.get("scale_factor", 1)) + float(at.get("add_offset", 0))
+              for k in ("_FillValue", "missing_value"):
+                  if k in at:
+                      y[x == at[k]] = np.nan
+              return y
+
+
+          def axes(h):
+              """angles of a tile in radian: x to the east, y to the north"""
+              x, y = scaled(h["x"]), scaled(h["y"])
+              u = 1e-6 if max(np.nanmax(abs(x)), np.nanmax(abs(y))) > 10 else 1.0
+              return x * u, y * u
+
+
+          def main_table(h):
+              c = []
+              h.visititems(lambda n, o: c.append((-o.size, n)) if isinstance(o, h5py.Dataset) and len(o.shape) == 2 else None)
+              return min(c)[1]
+
+
+          def grid():
+              """the box around Palawan in the full disk: first row, first column, rows, columns (even numbers)"""
+              q = [pixel(a, o) for a in (7.6, 12.5) for o in (116.6, 121.3)]
+              r0, r1 = int(min(v[0] for v in q)), int(max(v[0] for v in q)) + 1
+              c0, c1 = int(min(v[1] for v in q)), int(max(v[1] for v in q)) + 1
+              return r0, c0, (r1 - r0) // 2 * 2, (c1 - c0) // 2 * 2
+
+
+          R0, C0, NR, NC = grid()
+
+
+          def cells(x, y):
+              """which row and column of the box does each pixel of the tile belong to (2 km squares)"""
+              return (np.rint(2749.5 - np.degrees(y) * F) - R0).astype(int), (np.rint(2749.5 + np.degrees(x) * F) - C0).astype(int)
+
+
+          def tiles_of(code, band, t):
+              """the tiles that touch the box"""
+              k = names(folder(t) + "OR_HFD-%s-M1C%02d-T" % (code, band))
+
+              def one(q):
+                  try:
+                      with load(q[0]) as h:
+                          r, c = cells(*axes(h))
+                          hit = ((r >= 0) & (r < NR)).any() and ((c >= 0) & (c < NC)).any()
+                          info = ""
+                          if hit:
+                              d = h[main_table(h)]
+                              info = "table %s %s, %s" % (d.name, d.shape, {a: str(np.asarray(v).ravel()[0])[:60] for a, v in d.attrs.items() if a in ("units", "scale_factor", "add_offset", "long_name", "standard_name", "valid_range")})
+                          return re.search(r"-T(\d+)_", q[0])[1], hit, q[1], info
+                  except Exception as e:
+                      return "bad", False, 0, str(e)[:100]
+              with ThreadPoolExecutor(8) as ex:
+                  r = list(ex.map(one, k))
+              for x in [x for x in r if x[0] == "bad"][:3]:
+                  say("  a tile could not be read: " + x[3])
+              hit = [x for x in r if x[1]]
+              say("band %d: %d tiles, over Palawan %s, together %.1f MB a picture | %s" % (band, len(k), [x[0] for x in hit], sum(x[2] for x in hit) / 1e6, hit[0][3] if hit else "-"))
+              return {x[0] for x in hit}
+
+
+          def picture(t, code, band, tiles):
+              """mean and spread of the small pixels in each square of 2 km"""
+              n, s, q = np.zeros(NR * NC), np.zeros(NR * NC), np.zeros(NR * NC)
+              for key, _ in names(folder(t) + "OR_HFD-%s-M1C%02d-T" % (code, band)):
+                  if re.search(r"-T(\d+)_", key)[1] not in tiles:
+                      continue
+                  with load(key) as h:
+                      r, c = cells(*axes(h))
+                      r_ok, c_ok = np.where((r >= 0) & (r < NR))[0], np.where((c >= 0) & (c < NC))[0]
+                      if not len(r_ok) or not len(c_ok):
+                          continue
+                      v = scaled(h[main_table(h)])[r_ok[0]:r_ok[-1] + 1, c_ok[0]:c_ok[-1] + 1].astype("f8")
+                  rr, cc = r[r_ok[0]:r_ok[-1] + 1], c[c_ok[0]:c_ok[-1] + 1]
+                  i = (rr[:, None] * NC + cc[None]).ravel()
+                  v = v.ravel()
+                  ok = ~np.isnan(v)
+                  n += np.bincount(i[ok], minlength=NR * NC)
+                  s += np.bincount(i[ok], v[ok], minlength=NR * NC)
+                  q += np.bincount(i[ok], v[ok] ** 2, minlength=NR * NC)
+              if not n.any():
+                  raise FileNotFoundError("no tiles")
+              with np.errstate(all="ignore"):
+                  m = s / n
+                  d = np.sqrt(np.maximum(q / n - m * m, 0))
+              return m.reshape(NR, NC), d.reshape(NR, NC), n.max()
+
+
+          def small(z, band):
+              """whole numbers 0 to 254, 255 = no data"""
+              w = (z - 160) * 1.5 if band == 13 else z * 200
+              return np.where(np.isnan(w), 255, np.clip(np.nan_to_num(w), 0, 254).round()).astype("u1")
+
+
+          def half(z):
+              """squares of 4 km"""
+              return z.reshape(NR // 2, 2, NC // 2, 2).mean((1, 3))
+
+
+          def main():
+              T0 = time.time()
+              # 1. which bands have files, and how are they called
+              t = dt.datetime(2026, 10, 27, 3)
+              k = names(folder(t))
+              kind = collections.defaultdict(lambda: [0, 0])
+              for a, b in k:
+                  q = re.search(r"OR_HFD-([\w-]+?)-M1C(\d\d)-T", a)
+                  if q:
+                      kind[int(q[2]), q[1]][0] += 1
+                      kind[int(q[2]), q[1]][1] += b
+              say("files at %s: %d" % (t, len(k)))
+              say("  " + ", ".join("band %d %s: %d files %.0f MB" % (b, c, n, z / 1e6) for (b, c), (n, z) in sorted(kind.items())))
+              code = {b: c for (b, c) in kind if b in BANDS}
+              if len(code) < len(BANDS):
+                  raise SystemExit("a band is missing: %s" % code)
+              # 2. from when are the pictures there: day 15 of each month, 03:00 UTC
+              miss = {}
+              for y in (2024, 2025, 2026):
+                  for m in range(1, 13):
+                      d = dt.datetime(y, m, 15, 3)
+                      try:
+                          c = [b for b in BANDS if not names(folder(d) + "OR_HFD-%s-M1C%02d-T" % (code[b], b))]
+                      except Exception as e:
+                          c = [str(e)[:60]]
+                      if c:
+                          miss["%d-%02d" % (y, m)] = c
+              say("months of 2024 to 2026 without pictures (day 15, 03:00): %s" % (miss or "none"))
+              # 3. the test days, 23 to 09 UTC = 07 to 17 in Palawan
+              tiles = {b: tiles_of(code[b], b, t) for b in BANDS}
+              say("box %d x %d squares of 2 km" % (NR, NC))
+              at = [(p, *(int(round(v)) for v in pixel(la, lo))) for p, la, lo in PLACES]
+              for day in DAYS:
+                  if time.time() - T0 > MAX_S:
+                      say("stopped in time before " + day)
+                      break
+                  t1, b0 = time.time(), LOAD["bytes"]
+                  d = dt.datetime.fromisoformat(day) - dt.timedelta(hours=1)
+                  T = [d + dt.timedelta(minutes=10 * i) for i in range(61)]
+                  LAYER = ["3", "3s", "5", "6", "13"]       # 3s = spread of band 3 inside 2 km
+                  A = {b: np.full((61, NR // 2, NC // 2), 255, "u1") for b in LAYER}
+                  C = {b: np.full((len(at), 61, 2 * SQ + 1, 2 * SQ + 1), 255, "u1") for b in LAYER}
+                  many = {}
+
+                  def job(q):
+                      i, b = q
+                      try:
+                          m, s, n = picture(T[i], code[b], b, tiles[b])
+                      except Exception as e:
+                          return "%s band %d: %s" % (T[i].strftime("%H%M"), b, str(e)[:80])
+                      many[b] = max(many.get(b, 0), int(n))
+                      for name, z in [(str(b), m)] + ([("3s", s)] if b == 3 else []):
+                          A[name][i] = small(half(z), b)
+                          for j, (_, r, c) in enumerate(at):
+                              C[name][j, i] = small(z[r - R0 - SQ:r - R0 + SQ + 1, c - C0 - SQ:c - C0 + SQ + 1], b)
+                      return ""
+                  with ThreadPoolExecutor(8) as ex:
+                      bad = [x for x in ex.map(job, [(i, b) for i in range(61) for b in BANDS]) if x]
+                  fn = "%s/day_%s.npz" % (OUT, day)
+                  np.savez_compressed(fn, box=np.array([R0, C0, NR, NC]), start=np.array(str(T[0])), places=np.array([p for p, _, _ in PLACES]),
+                                      **{"a" + b: v for b, v in A.items()}, **{"p" + b: v for b, v in C.items()})
+                  say("%s: %d of 244 pictures missing%s | small pixels in one square %s | %.0f MB loaded, %.0f s, file %.1f MB" % (
+                      day, len(bad), " (" + "; ".join(bad[:3]) + ")" if bad else "", dict(sorted(many.items())), (LOAD["bytes"] - b0) / 1e6, time.time() - t1, os.path.getsize(fn) / 1e6))
+                  for b in LAYER:
+                      z = A[b][36]
+                      z = z[z != 255]
+                      say("  layer %s at 05:00 UTC: lowest, middle, highest %s, no data %.0f %%" % (b, np.percentile(z, [0, 50, 100]).round().astype(int).tolist() if z.size else "-", 100 * (A[b][36] == 255).mean()))
+              say("ready, %.0f minutes, %.1f GB" % ((time.time() - T0) / 60, LOAD["bytes"] / 1e9))
+
+
+          if __name__ == "__main__":
+              os.makedirs(OUT, exist_ok=True)
+              try:
+                  main()
+              except BaseException:
+                  open(OUT + "/report.txt", "w").write("\n".join(LOG) + "\nPROBLEM\n" + traceback.format_exc())
+                  raise
+          DAYEND
+          python3 -W ignore /tmp/day.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_day
+          git diff --cached --quiet && exit 0
+          git commit -m "daytime pictures, small test"
+          for i in 1 2 3 4 5 6 7 8; do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
