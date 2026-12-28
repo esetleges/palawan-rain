@@ -1,0 +1,42 @@
+REPORT FAILED
+Traceback (most recent call last):
+  File "/tmp/rain.py", line 212, in main
+    txt, loaded = report()
+                  ~~~~~~^^
+  File "/tmp/rain.py", line 154, in report
+    t = sorted(fs)[len(fs) // 3]
+        ~~~~~~~~~~^^^^^^^^^^^^^^
+IndexError: list index out of range
+
+
+2025-01-01: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-02: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-03: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-04: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-05: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-06: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-07: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-08: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-09: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-10: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-11: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-12: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-13: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-14: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-15: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-16: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-17: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-18: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-19: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-20: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-21: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-22: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-23: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-24: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-25: 0 pictures, 0 failed, 0 MB, 0 s
+2025-01-26: 0 pictures, 0 failed, 0 MB, 1 s
+2025-01-27: 0 pictures, 0 failed, 0 MB, 1 s
+2025-01-28: 0 pictures, 0 failed, 0 MB, 1 s
+2025-01-29: 0 pictures, 0 failed, 0 MB, 1 s
+2025-01-30: 0 pictures, 0 failed, 0 MB, 1 s
+2025-01-31: 0 pictures, 0 failed, 0 MB, 1 s
