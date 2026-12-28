@@ -1,0 +1,33 @@
+2024-07, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2024-07-01: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 758 MB loaded, 15 s, file 0.45 MB
+2024-07-02: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 748 MB loaded, 15 s, file 0.52 MB
+2024-07-03: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 771 MB loaded, 15 s, file 0.53 MB
+2024-07-04: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 778 MB loaded, 15 s, file 0.48 MB
+2024-07-05: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 762 MB loaded, 15 s, file 0.51 MB
+2024-07-06: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 742 MB loaded, 15 s, file 0.51 MB
+2024-07-07: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 757 MB loaded, 15 s, file 0.51 MB
+2024-07-08: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 787 MB loaded, 15 s, file 0.51 MB
+2024-07-09: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 788 MB loaded, 15 s, file 0.52 MB
+2024-07-10: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 759 MB loaded, 15 s, file 0.41 MB
+2024-07-11: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 766 MB loaded, 15 s, file 0.55 MB
+2024-07-12: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 772 MB loaded, 15 s, file 0.50 MB
+2024-07-13: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 786 MB loaded, 15 s, file 0.53 MB
+2024-07-14: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 781 MB loaded, 15 s, file 0.53 MB
+2024-07-15: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 786 MB loaded, 15 s, file 0.50 MB
+2024-07-16: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 795 MB loaded, 15 s, file 0.51 MB
+2024-07-17: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 800 MB loaded, 15 s, file 0.55 MB
+2024-07-18: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 781 MB loaded, 15 s, file 0.38 MB
+2024-07-19: 10 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 736 MB loaded, 15 s, file 0.49 MB
+2024-07-20: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 767 MB loaded, 15 s, file 0.49 MB
+2024-07-21: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 790 MB loaded, 15 s, file 0.48 MB
+2024-07-22: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 778 MB loaded, 15 s, file 0.37 MB
+2024-07-23: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 786 MB loaded, 15 s, file 0.30 MB
+2024-07-24: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 779 MB loaded, 15 s, file 0.42 MB
+2024-07-25: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 748 MB loaded, 15 s, file 0.44 MB
+2024-07-26: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 733 MB loaded, 15 s, file 0.45 MB
+2024-07-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 742 MB loaded, 15 s, file 0.49 MB
+2024-07-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 758 MB loaded, 15 s, file 0.52 MB
+2024-07-29: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 719 MB loaded, 15 s, file 0.48 MB
+2024-07-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 716 MB loaded, 15 s, file 0.37 MB
+2024-07-31: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 719 MB loaded, 16 s, file 0.45 MB
+ready, 8 minutes, 24 GB
