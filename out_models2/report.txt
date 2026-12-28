@@ -1,0 +1,9 @@
+long ecmwf_ifs: hours with data of 16704, days before: {'0': 16704, '1': 10896, '2': 10609, '3': 10171, '5': 10800, '7': 10752}
+long ecmwf_ifs025: hours with data of 16704, days before: {'0': 16704, '1': 16704, '2': 16704, '3': 16704, '5': 16575, '7': 16575}
+long ecmwf_aifs025_single: hours with data of 16704, days before: {'0': 16319, '1': 16301, '2': 16277, '3': 16253, '5': 16205, '7': 16157}
+long ukmo_global_deterministic_10km: hours with data of 16704, days before: {'0': 16704, '1': 14774, '2': 13809, '3': 14108, '5': 13246, '7': 0}
+long icon_global: hours with data of 16704, days before: {'0': 16704, '1': 16627, '2': 16627, '3': 16704, '5': 16704, '7': 0}
+long gfs_global: hours with data of 16704, days before: {'0': 16704, '1': 16704, '2': 16704, '3': 16704, '5': 16704, '7': 16704}
+long gem_global: hours with data of 16704, days before: {'0': 16704, '1': 16704, '2': 16585, '3': 16585, '5': 16665, '7': 16704}
+long cma_grapes_global: hours with data of 16704, days before: {'0': 15567, '1': 15051, '2': 14811, '3': 14541, '5': 4411, '7': 4282}
+long jma_gsm: hours with data of 16704, days before: {'0': 16704, '1': 16704, '2': 16386, '3': 16386, '5': 16386, '7': 16386}
