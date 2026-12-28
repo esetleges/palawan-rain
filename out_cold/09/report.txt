@@ -1,0 +1,32 @@
+box 264 x 248 pixels, tiles ['027', '028', '037', '038'] of 88
+2026-09-01: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 199 K, 2.4 MB, 22 s
+2026-09-02: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 200 K, 2.5 MB, 22 s
+2026-09-03: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 198 K, 2.6 MB, 22 s
+2026-09-04: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 184 K, 3.6 MB, 22 s
+2026-09-05: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 188 K, 4.1 MB, 22 s
+2026-09-06: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 190 K, 3.8 MB, 22 s
+2026-09-07: 16 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 195 K, 3.4 MB, 22 s
+2026-09-08: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 185 K, 3.9 MB, 21 s
+2026-09-09: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 188 K, 4.4 MB, 21 s
+2026-09-10: 16 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 191 K, 4.2 MB, 21 s
+2026-09-11: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 193 K, 3.9 MB, 22 s
+2026-09-12: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 160 K, 3.1 MB, 22 s
+2026-09-13: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 160 K, 3.5 MB, 22 s
+2026-09-14: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 160 K, 2.8 MB, 22 s
+2026-09-15: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 194 K, 2.7 MB, 22 s
+2026-09-16: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 189 K, 3.6 MB, 22 s
+2026-09-17: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 188 K, 3.9 MB, 22 s
+2026-09-18: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 190 K, 4.1 MB, 22 s
+2026-09-19: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 197 K, 3.4 MB, 22 s
+2026-09-20: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 197 K, 2.8 MB, 22 s
+2026-09-21: 12 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 198 K, 2.8 MB, 21 s
+2026-09-22: 12 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 192 K, 3.7 MB, 22 s
+2026-09-23: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 193 K, 3.3 MB, 22 s
+2026-09-24: 16 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 195 K, 3.9 MB, 21 s
+2026-09-25: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 195 K, 3.5 MB, 21 s
+2026-09-26: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 192 K, 2.9 MB, 22 s
+2026-09-27: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 198 K, 2.9 MB, 21 s
+2026-09-28: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 189 K, 4.0 MB, 22 s
+2026-09-29: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 189 K, 3.5 MB, 21 s
+2026-09-30: 8 of 576 pictures missing (0240 band 13: no tiles), coldest cloud 200 K, 1.6 MB, 21 s
+ready, 11 minutes
