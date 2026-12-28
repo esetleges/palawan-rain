@@ -1,0 +1,115 @@
+# Rain of 11 weather models, forecasts of 1 to 7 days before, Feb 2025 to Dec 2026. Starts by itself when this file is saved.
+name: models2
+on:
+  push:
+    paths: [".github/workflows/models2.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: models2
+jobs:
+  models2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: run
+        run: |
+          cat > /tmp/models2.py <<'MODELS2END'
+          # What did the weather models say? Hourly rain, forecasts made 1 to 7 days before, and the newest one.
+          # Data: Open-Meteo.com (CC BY 4.0), previous runs. Result: out_models2/*.json, whole numbers of 0.1 mm, hour before each time, UTC
+          import datetime as dt, json, os, time, urllib.error, urllib.parse, urllib.request
+
+          URL = os.environ.get("MODELS_URL", "https://previous-runs-api.open-meteo.com/v1/forecast")
+          PAUSE = float(os.environ.get("MODELS_PAUSE", "6"))
+          MODELS = ["ecmwf_ifs", "ecmwf_ifs025", "ecmwf_aifs025_single", "ukmo_global_deterministic_10km", "icon_global", "gfs_global",
+                    "gem_global", "cma_grapes_global", "jma_gsm", "meteofrance_arpege_world", "ncep_aigfs025"]
+          # file name: places, days before, first and last day
+          JOBS = {
+              "long": ({"p03": (11.18, 119.4)}, [0, 1, 2, 3, 5, 7], "2025-02-01", "2026-12-28"),
+              "nov_dec": ({"p01": (12.0, 120.2), "p02": (11.2, 119.42), "p07": (10.19, 118.9), "p08": (10.02, 118.81), "p09": (9.99, 118.97),
+                           "p10": (9.78, 118.73), "p11": (9.74, 118.76), "p12": (9.72, 118.46), "p13": (9.66, 118.7), "p14": (9.28, 118.43),
+                           "p15": (9.02, 117.65), "p16": (8.97, 118.0), "p17": (8.79, 117.84), "p18": (8.59, 117.4), "p19": (8.57, 117.42),
+                           "p20": (8.5, 117.44)}, [0, 1], "2026-11-01", "2026-12-28")}
+          LOG = []
+
+
+          def say(x):
+              LOG.append(x)
+              print(x, flush=True)
+              open("out_models2/report.txt", "w").write("\n".join(LOG) + "\n")
+
+
+          def ask(p):
+              q = URL + "?" + urllib.parse.urlencode(p)
+              err = ""
+              for i in range(6):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(q, headers={"User-Agent": "palawan-rain test"}), timeout=120) as r:
+                          return json.loads(r.read())
+                  except urllib.error.HTTPError as e:
+                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:200])
+                      if e.code == 400:
+                          break
+                  except Exception as e:
+                      err = str(e)
+                  time.sleep(PAUSE * (3 + 3 * i))
+              raise RuntimeError(err)
+
+
+          def parts(a, b):
+              """pieces of 120 days"""
+              a, b = dt.date.fromisoformat(a), dt.date.fromisoformat(b)
+              while a <= b:
+                  e = min(b, a + dt.timedelta(days=119))
+                  yield str(a), str(e)
+                  a = e + dt.timedelta(days=1)
+
+
+          def main():
+              os.makedirs("out_models2", exist_ok=True)
+              bad = 0
+              for name, (places, ahead, a, b) in JOBS.items():
+                  var = {n: "precipitation" + ("_previous_day%d" % n if n else "") for n in ahead}
+                  hours = ((dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days + 1) * 24
+                  out = {"start": a + "T00:00", "hours": hours}
+                  for m in MODELS:
+                      d = {k: {str(n): [None] * hours for n in ahead} for k in places}
+                      for x, y in parts(a, b):
+                          at = (dt.date.fromisoformat(x) - dt.date.fromisoformat(a)).days * 24
+                          try:
+                              r = ask({"latitude": ",".join(str(v[0]) for v in places.values()), "longitude": ",".join(str(v[1]) for v in places.values()),
+                                       "hourly": ",".join(var.values()), "models": m, "timezone": "UTC", "start_date": x, "end_date": y})
+                              r = r if isinstance(r, list) else [r]
+                              if len(r) != len(places) or r[0]["hourly"]["time"][0] != x + "T00:00":
+                                  raise RuntimeError("wrong number of places or wrong first hour")
+                              for k, z in zip(places, r):
+                                  for n in ahead:
+                                      v = z["hourly"].get(var[n]) or []
+                                      d[k][str(n)][at:at + len(v)] = [None if q is None else round(q * 10) for q in v]
+                          except Exception as e:
+                              bad += 1
+                              say("%s %s %s: FAILED %s" % (name, m, x, str(e)[:250]))
+                          time.sleep(PAUSE)
+                      for k in places:
+                          if any(len(v) != hours for v in d[k].values()):
+                              raise RuntimeError("wrong length")
+                      out[m] = d
+                      k = next(iter(places))
+                      say("%s %s: hours with data of %d, days before: %s" % (name, m, hours, {n: sum(q is not None for q in v) for n, v in d[k].items()}))
+                  json.dump(out, open("out_models2/%s.json" % name, "w"), separators=(",", ":"))
+              say("ready, %d parts failed" % bad)
+
+
+          main()
+          MODELS2END
+          python3 -W ignore /tmp/models2.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_models2
+          git diff --cached --quiet && exit 0
+          git commit -m "rain of 11 models"
+          for i in 1 2 3 4 5 6 7 8; do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
