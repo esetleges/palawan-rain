@@ -1,0 +1,33 @@
+2025-05, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2025-05-01: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2752 MB loaded, 24 s, file 0.52 MB
+2025-05-02: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2787 MB loaded, 24 s, file 0.48 MB
+2025-05-03: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2767 MB loaded, 24 s, file 0.33 MB
+2025-05-04: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2761 MB loaded, 24 s, file 0.58 MB
+2025-05-05: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2765 MB loaded, 24 s, file 0.48 MB
+2025-05-06: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2788 MB loaded, 25 s, file 0.45 MB
+2025-05-07: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2778 MB loaded, 30 s, file 0.53 MB
+2025-05-08: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2777 MB loaded, 34 s, file 0.56 MB
+2025-05-09: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2738 MB loaded, 26 s, file 0.53 MB
+2025-05-10: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2764 MB loaded, 24 s, file 0.51 MB
+2025-05-11: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2768 MB loaded, 24 s, file 0.41 MB
+2025-05-12: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2758 MB loaded, 24 s, file 0.37 MB
+2025-05-13: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2795 MB loaded, 25 s, file 0.42 MB
+2025-05-14: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2779 MB loaded, 25 s, file 0.46 MB
+2025-05-15: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2789 MB loaded, 34 s, file 0.54 MB
+2025-05-16: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2774 MB loaded, 28 s, file 0.52 MB
+2025-05-17: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2762 MB loaded, 25 s, file 0.57 MB
+2025-05-18: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2784 MB loaded, 24 s, file 0.53 MB
+2025-05-19: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2778 MB loaded, 24 s, file 0.56 MB
+2025-05-20: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2786 MB loaded, 24 s, file 0.53 MB
+2025-05-21: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2779 MB loaded, 24 s, file 0.55 MB
+2025-05-22: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2759 MB loaded, 25 s, file 0.39 MB
+2025-05-23: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2762 MB loaded, 30 s, file 0.53 MB
+2025-05-24: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2789 MB loaded, 25 s, file 0.55 MB
+2025-05-25: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2797 MB loaded, 24 s, file 0.51 MB
+2025-05-26: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2778 MB loaded, 24 s, file 0.52 MB
+2025-05-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2803 MB loaded, 24 s, file 0.44 MB
+2025-05-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2844 MB loaded, 24 s, file 0.54 MB
+2025-05-29: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2837 MB loaded, 24 s, file 0.55 MB
+2025-05-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2799 MB loaded, 24 s, file 0.50 MB
+2025-05-31: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2832 MB loaded, 23 s, file 0.42 MB
+ready, 13 minutes, 86 GB
