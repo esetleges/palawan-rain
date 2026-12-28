@@ -1,0 +1,71 @@
+# Rain of the weather models for the same weeks as the satellite test. Starts by itself when this file is saved.
+name: models
+on:
+  push:
+    paths: [".github/workflows/models.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: models
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: load the forecasts
+        run: |
+          cat > /tmp/models.py <<'MODELSEND'
+          # What did the weather models say for the same hours? Hourly rain at 8 places in Palawan, forecast made one day before and the newest one.
+          # Data: Open-Meteo.com (CC BY 4.0), previous runs. Result: out_models/models.json, whole numbers of 0.1 mm, hour before each time, UTC
+          import json, os, time, urllib.error, urllib.parse, urllib.request
+
+          URL = os.environ.get("MODELS_URL", "https://previous-runs-api.open-meteo.com/v1/forecast")
+          PLACES = {"p07": (10.19, 118.9), "p08": (10.02, 118.81), "p09": (9.99, 118.97), "p10": (9.78, 118.73), "p12": (9.72, 118.46),
+                    "p13": (9.66, 118.7), "p18": (8.59, 117.4), "p19": (8.57, 117.42)}
+          MODELS = ["ecmwf_ifs", "gfs_global", "icon_global", "ecmwf_ifs025", "jma_gsm", "meteofrance_arpege_world"]
+          A, B = "2026-11-28", "2026-12-27"
+
+
+          def ask(p):
+              q = URL + "?" + urllib.parse.urlencode(p)
+              err = ""
+              for i in range(6):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(q, headers={"User-Agent": "palawan-rain test"}), timeout=120) as r:
+                          return json.loads(r.read())
+                  except urllib.error.HTTPError as e:
+                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:200])
+                      if e.code == 400:
+                          break
+                  except Exception as e:
+                      err = str(e)
+                  time.sleep(20 + 20 * i)
+              raise RuntimeError(err)
+
+
+          os.makedirs("out_models", exist_ok=True)
+          out, log = {}, []
+          for m in MODELS:
+              try:
+                  x = ask({"latitude": ",".join(str(v[0]) for v in PLACES.values()), "longitude": ",".join(str(v[1]) for v in PLACES.values()),
+                           "hourly": "precipitation,precipitation_previous_day1", "models": m, "timezone": "UTC", "start_date": A, "end_date": B})
+                  if not isinstance(x, list) or len(x) != len(PLACES):
+                      raise RuntimeError("wrong number of places")
+                  out[m] = {k: {n: [None if v is None else round(v * 10) for v in y["hourly"].get(w) or []]
+                                for n, w in (("new", "precipitation"), ("day1", "precipitation_previous_day1"))} for k, y in zip(PLACES, x)}
+                  out["start"] = x[0]["hourly"]["time"][0]
+                  log.append("%s: %s" % (m, {k: sum(v is not None for v in d["day1"]) for k, d in out[m].items()}))
+              except Exception as e:
+                  log.append("%s: FAILED %s" % (m, str(e)[:250]))
+              print(log[-1], flush=True)
+              time.sleep(float(os.environ.get("MODELS_PAUSE", "8")))
+          json.dump(out, open("out_models/models.json", "w"), separators=(",", ":"))
+          open("out_models/report.txt", "w").write("\n".join(log) + "\n")
+          MODELSEND
+          python3 /tmp/models.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_models && (git diff --cached --quiet || (git commit -m "rain of the models" && git pull --rebase --autostash && git push))
