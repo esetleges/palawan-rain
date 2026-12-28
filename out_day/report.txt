@@ -1,0 +1,39 @@
+files at 2026-10-27 03:00:00: 1408
+  band 1 010-B11: 88 files 104 MB, band 2 010-B11: 88 files 104 MB, band 3 005-B11: 88 files 399 MB, band 4 010-B11: 88 files 110 MB, band 5 020-B11: 88 files 27 MB, band 6 020-B11: 88 files 27 MB, band 7 020-B14: 88 files 31 MB, band 8 020-B11: 88 files 16 MB, band 9 020-B11: 88 files 18 MB, band 10 020-B12: 88 files 22 MB, band 11 020-B12: 88 files 26 MB, band 12 020-B12: 88 files 24 MB, band 13 020-B12: 88 files 26 MB, band 14 020-B12: 88 files 26 MB, band 15 020-B12: 88 files 26 MB, band 16 020-B11: 88 files 22 MB
+months of 2024 to 2026 without pictures (day 15, 03:00): {'2025-10': [3, 5, 6, 13], '2025-11': [3, 5, 6, 13]}
+band 3: 88 tiles, over Palawan ['027', '028', '037', '038'], together 19.8 MB a picture | table /Sectorized_CMI (2200, 2200), {'standard_name': "b'toa_bidirectional_reflectance'", 'units': "b'1'", 'add_offset': '0.0', 'scale_factor': '0.00048828125'}
+band 5: 88 tiles, over Palawan ['027', '028', '037', '038'], together 1.4 MB a picture | table /Sectorized_CMI (550, 550), {'standard_name': "b'toa_bidirectional_reflectance'", 'units': "b'1'", 'add_offset': '0.0', 'scale_factor': '0.00048828125'}
+band 6: 88 tiles, over Palawan ['027', '028', '037', '038'], together 1.3 MB a picture | table /Sectorized_CMI (550, 550), {'standard_name': "b'toa_bidirectional_reflectance'", 'units': "b'1'", 'add_offset': '0.0', 'scale_factor': '0.00048828125'}
+band 13: 88 tiles, over Palawan ['027', '028', '037', '038'], together 1.3 MB a picture | table /Sectorized_CMI (550, 550), {'standard_name': "b'brightness_temperature'", 'units': "b'kelvin'", 'add_offset': '69.0', 'scale_factor': '0.064208984375'}
+box 264 x 248 squares of 2 km
+2026-10-27: 4 of 244 pictures missing (0240 band 3: no tiles; 0240 band 5: no tiles; 0240 band 6: no tiles) | small pixels in one square {3: 16, 5: 1, 6: 1, 13: 1} | 1350 MB loaded, 22 s, file 3.6 MB
+  layer 3 at 05:00 UTC: lowest, middle, highest [5, 14, 180], no data 0 %
+  layer 3s at 05:00 UTC: lowest, middle, highest [0, 2, 38], no data 0 %
+  layer 5 at 05:00 UTC: lowest, middle, highest [1, 10, 99], no data 0 %
+  layer 6 at 05:00 UTC: lowest, middle, highest [0, 8, 71], no data 0 %
+  layer 13 at 05:00 UTC: lowest, middle, highest [61, 196, 205], no data 0 %
+2026-08-17: 4 of 244 pictures missing (0240 band 3: no tiles; 0240 band 5: no tiles; 0240 band 6: no tiles) | small pixels in one square {3: 16, 5: 1, 6: 1, 13: 1} | 1401 MB loaded, 23 s, file 4.0 MB
+  layer 3 at 05:00 UTC: lowest, middle, highest [10, 44, 194], no data 0 %
+  layer 3s at 05:00 UTC: lowest, middle, highest [0, 2, 33], no data 0 %
+  layer 5 at 05:00 UTC: lowest, middle, highest [6, 29, 99], no data 0 %
+  layer 6 at 05:00 UTC: lowest, middle, highest [6, 28, 82], no data 0 %
+  layer 13 at 05:00 UTC: lowest, middle, highest [55, 152, 203], no data 0 %
+2026-06-30: 4 of 244 pictures missing (0240 band 3: no tiles; 0240 band 5: no tiles; 0240 band 6: no tiles) | small pixels in one square {3: 16, 5: 1, 6: 1, 13: 1} | 1438 MB loaded, 23 s, file 4.2 MB
+  layer 3 at 05:00 UTC: lowest, middle, highest [7, 118, 190], no data 0 %
+  layer 3s at 05:00 UTC: lowest, middle, highest [0, 2, 26], no data 0 %
+  layer 5 at 05:00 UTC: lowest, middle, highest [4, 35, 85], no data 0 %
+  layer 6 at 05:00 UTC: lowest, middle, highest [3, 46, 73], no data 0 %
+  layer 13 at 05:00 UTC: lowest, middle, highest [42, 102, 202], no data 0 %
+2025-10-09: 4 of 244 pictures missing (0240 band 3: no tiles; 0240 band 5: no tiles; 0240 band 6: no tiles) | small pixels in one square {3: 16, 5: 1, 6: 1, 13: 1} | 1449 MB loaded, 23 s, file 4.1 MB
+  layer 3 at 05:00 UTC: lowest, middle, highest [11, 99, 172], no data 0 %
+  layer 3s at 05:00 UTC: lowest, middle, highest [0, 2, 24], no data 0 %
+  layer 5 at 05:00 UTC: lowest, middle, highest [6, 36, 90], no data 0 %
+  layer 6 at 05:00 UTC: lowest, middle, highest [5, 44, 70], no data 0 %
+  layer 13 at 05:00 UTC: lowest, middle, highest [57, 110, 196], no data 0 %
+2024-10-13: 4 of 244 pictures missing (0240 band 3: no tiles; 0240 band 5: no tiles; 0240 band 6: no tiles) | small pixels in one square {3: 16, 5: 1, 6: 1, 13: 1} | 1346 MB loaded, 24 s, file 3.5 MB
+  layer 3 at 05:00 UTC: lowest, middle, highest [4, 11, 169], no data 0 %
+  layer 3s at 05:00 UTC: lowest, middle, highest [0, 2, 36], no data 0 %
+  layer 5 at 05:00 UTC: lowest, middle, highest [0, 6, 79], no data 0 %
+  layer 6 at 05:00 UTC: lowest, middle, highest [0, 5, 70], no data 0 %
+  layer 13 at 05:00 UTC: lowest, middle, highest [56, 196, 207], no data 0 %
+ready, 2 minutes, 7.5 GB
