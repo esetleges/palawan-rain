@@ -1,0 +1,32 @@
+2026-09, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2026-09-01: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 722 MB loaded, 18 s, file 0.35 MB
+2026-09-02: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 709 MB loaded, 18 s, file 0.35 MB
+2026-09-03: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 706 MB loaded, 18 s, file 0.43 MB
+2026-09-04: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 692 MB loaded, 17 s, file 0.53 MB
+2026-09-05: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 749 MB loaded, 18 s, file 0.48 MB
+2026-09-06: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 741 MB loaded, 18 s, file 0.42 MB
+2026-09-07: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 713 MB loaded, 18 s, file 0.46 MB
+2026-09-08: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 736 MB loaded, 18 s, file 0.51 MB
+2026-09-09: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 760 MB loaded, 18 s, file 0.53 MB
+2026-09-10: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 783 MB loaded, 18 s, file 0.52 MB
+2026-09-11: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 758 MB loaded, 18 s, file 0.50 MB
+2026-09-12: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 736 MB loaded, 18 s, file 0.49 MB
+2026-09-13: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 757 MB loaded, 18 s, file 0.49 MB
+2026-09-14: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 704 MB loaded, 18 s, file 0.47 MB
+2026-09-15: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 709 MB loaded, 18 s, file 0.47 MB
+2026-09-16: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 743 MB loaded, 17 s, file 0.43 MB
+2026-09-17: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 760 MB loaded, 18 s, file 0.49 MB
+2026-09-18: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 735 MB loaded, 18 s, file 0.50 MB
+2026-09-19: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 695 MB loaded, 18 s, file 0.52 MB
+2026-09-20: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 697 MB loaded, 18 s, file 0.49 MB
+2026-09-21: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 707 MB loaded, 18 s, file 0.44 MB
+2026-09-22: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 728 MB loaded, 18 s, file 0.46 MB
+2026-09-23: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 720 MB loaded, 18 s, file 0.45 MB
+2026-09-24: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 723 MB loaded, 18 s, file 0.47 MB
+2026-09-25: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 710 MB loaded, 18 s, file 0.52 MB
+2026-09-26: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 672 MB loaded, 18 s, file 0.52 MB
+2026-09-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 664 MB loaded, 18 s, file 0.43 MB
+2026-09-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 665 MB loaded, 18 s, file 0.50 MB
+2026-09-29: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 666 MB loaded, 18 s, file 0.40 MB
+2026-09-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 0 of 31 | 631 MB loaded, 18 s, file 0.32 MB
+ready, 9 minutes, 21 GB
