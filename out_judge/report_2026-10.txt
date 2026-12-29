@@ -1,4 +1,7 @@
   0.0 min  month 2026-10
   0.0 min  CMORPH: 0 of 558 half hours, 0 files failed
-  0.0 min  NASA: no account in the GitHub secrets NASA_USER and NASA_PASS, left out
-  0.0 min  ready
+  0.1 min  NASA: 558 half hours on the list, 558 still to load
+  0.1 min  NASA: login OK
+  1.2 min  NASA: 558 of 558 half hours, way: cut, 0 failed
+  1.2 min  NASA: a satellite passed over 18 % of the cells and half hours, 1 mm/h or more in 7.7 % of these, most 34.3 mm/h
+  1.2 min  ready
