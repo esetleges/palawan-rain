@@ -1,0 +1,15 @@
+ 0.0 min  start hourly
+ 0.1 min  hourly 2025-12-01 to 2025-12-31: 7440 values
+ 0.1 min  hourly 2026-01-01 to 2026-01-31: 7440 values
+ 0.2 min  hourly 2026-02-01 to 2026-02-28: 6720 values
+ 0.2 min  hourly 2026-03-01 to 2026-03-31: 7440 values
+ 0.3 min  hourly 2026-04-01 to 2026-04-30: 7200 values
+ 0.3 min  hourly 2026-05-01 to 2026-05-31: 7440 values
+ 0.4 min  hourly 2026-06-01 to 2026-06-30: 7200 values
+ 0.4 min  hourly 2026-07-01 to 2026-07-31: 7440 values
+ 0.5 min  hourly 2026-08-01 to 2026-08-31: 7440 values
+ 0.5 min  hourly 2026-09-01 to 2026-09-30: 7200 values
+ 0.6 min  hourly 2026-10-01 to 2026-10-31: 7440 values
+ 0.7 min  hourly 2026-11-01 to 2026-11-30: 7200 values
+ 0.7 min  hourly 2026-12-01 to 2026-12-28: 6720 values
+ 0.7 min  ready
