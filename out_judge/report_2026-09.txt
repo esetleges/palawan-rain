@@ -1,0 +1,4 @@
+  0.0 min  month 2026-09
+  0.0 min  CMORPH: 0 of 540 half hours, 0 files failed
+  0.0 min  NASA: no account in the GitHub secrets NASA_USER and NASA_PASS, left out
+  0.0 min  ready
