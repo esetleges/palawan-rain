@@ -1,0 +1,32 @@
+2025-11, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2025-11-01: no pictures (2300 band 3: no tiles)
+2025-11-02: no pictures (2300 band 3: no tiles)
+2025-11-03: no pictures (2300 band 3: no tiles)
+2025-11-04: no pictures (2300 band 3: no tiles)
+2025-11-05: no pictures (2300 band 3: no tiles)
+2025-11-06: no pictures (2300 band 3: no tiles)
+2025-11-07: no pictures (2300 band 3: no tiles)
+2025-11-08: no pictures (2300 band 3: no tiles)
+2025-11-09: no pictures (2300 band 3: no tiles)
+2025-11-10: no pictures (2300 band 3: no tiles)
+2025-11-11: no pictures (2300 band 3: no tiles)
+2025-11-12: no pictures (2300 band 3: no tiles)
+2025-11-13: no pictures (2300 band 3: no tiles)
+2025-11-14: no pictures (2300 band 3: no tiles)
+2025-11-15: no pictures (2300 band 3: no tiles)
+2025-11-16: no pictures (2300 band 3: no tiles)
+2025-11-17: no pictures (2300 band 3: no tiles)
+2025-11-18: no pictures (2300 band 3: no tiles)
+2025-11-19: no pictures (2300 band 3: no tiles)
+2025-11-20: no pictures (2300 band 3: no tiles)
+2025-11-21: no pictures (2300 band 3: no tiles)
+2025-11-22: no pictures (2300 band 3: no tiles)
+2025-11-23: no pictures (2300 band 3: no tiles)
+2025-11-24: no pictures (2300 band 3: no tiles)
+2025-11-25: no pictures (2300 band 3: no tiles)
+2025-11-26: 90 problems (2300 band 3: no tiles; 2300 band 5: no tiles) | rain files 13 of 31 | 1195 MB loaded, 20 s, file 0.36 MB
+2025-11-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2768 MB loaded, 31 s, file 0.92 MB
+2025-11-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2765 MB loaded, 31 s, file 0.96 MB
+2025-11-29: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2782 MB loaded, 32 s, file 0.95 MB
+2025-11-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2770 MB loaded, 39 s, file 0.58 MB
+ready, 4 minutes, 12 GB
