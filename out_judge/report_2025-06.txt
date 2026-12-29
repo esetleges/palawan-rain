@@ -1,0 +1,5 @@
+  0.0 min  month 2025-06
+  0.1 min  CMORPH: 540 of 540 half hours, 0 files failed
+  0.1 min  CMORPH: box (64, 55), no data 0.0 %, 1 mm/h or more in 12.6 % of the cells, most 53.4 mm/h
+  0.1 min  NASA: no account in the GitHub secrets NASA_USER and NASA_PASS, left out
+  0.1 min  ready
