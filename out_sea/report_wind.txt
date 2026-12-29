@@ -1,0 +1,6 @@
+ 0.0 min  start wind
+ 3.2 min  wind checked 2025-12: FAILED, HTTP 000, curl 28 curl: (28) Operation timed out after 90002 milliseconds with 0 bytes received 
+ 6.4 min  wind checked 2026-01: FAILED, HTTP 000, curl 28 curl: (28) Operation timed out after 90002 milliseconds with 0 bytes received 
+ 6.7 min  wind fast 2026-11: not there (HTTP 404, curl 0  <!DOCTYPE html> <html lang="en" dir="ltr" class="h-100"> <meta http-equiv="content-type" content="text/html;charset=utf-8" /> <head> <meta charset="utf-8" /> <meta name="description")
+ 7.0 min  wind fast 2026-12: not there (HTTP 404, curl 0  <!DOCTYPE html> <html lang="en" dir="ltr" class="h-100"> <meta http-equiv="content-type" content="text/html;charset=utf-8" /> <head> <meta charset="utf-8" /> <meta name="description")
+ 7.0 min  NOT ready, 13 months open: Run workflow again, it goes on where it stopped
