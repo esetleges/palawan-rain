@@ -1,0 +1,450 @@
+# Real wave heights and real wind (KNMI) of satellites + models, sea around Palawan, last 12 months. Starts by itself when this file is saved. 2 to 5 hours.
+# If a run is not ready: Actions, waves, Run workflow. It goes on where it stopped.
+name: waves
+on:
+  push:
+    paths: [".github/workflows/waves.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: waves
+jobs:
+  waves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - name: run
+        timeout-minutes: 335
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.CMEMS_USER }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.CMEMS_PASS }}
+        run: |
+          pip install --quiet numpy netCDF4 pandas xarray dask copernicusmarine
+          cat > /tmp/waves.py <<'WAVEEND'
+          # Real wave heights from satellites (radar altimeters) and the wave models of Open-Meteo, sea around Palawan.
+          # Satellites: Copernicus Marine when the two GitHub secrets CMEMS_USER and CMEMS_PASS are there (small download, up to 11 satellites), else NOAA CoastWatch.
+          # With the account also the wind above the sea, measured by radar satellites, made by KNMI (Netherlands): wind.csv.gz, and the wind of 6 weather models: winds.json.gz
+          # Result in out_waves: eu.csv.gz or sat.csv.gz (time UTC, lat, lon, meters, satellite), models.json.gz (waves, every hour, UTC), report.txt. Started again, it goes on where it stopped.
+          import csv, datetime as dt, gzip, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+
+          NOAA = os.environ.get("ALT_URL", "https://coastwatch.noaa.gov/data/pub0010/lsa/johnk/coastwatch/")
+          SEA = os.environ.get("SEA_URL", "https://marine-api.open-meteo.com/v1/marine")
+          PAUSE = float(os.environ.get("WAVE_PAUSE", "1"))
+          SATS = ["3a", "3b", "6a", "6b", "j3", "c2", "sa"]
+          BOX = (7.5, 12.75, 116.0, 122.0)
+          TODAY = dt.datetime.now(dt.timezone.utc).date()
+          FIRST = TODAY - dt.timedelta(days=365)
+          MODELS = {"MFWAM": "meteofrance_wave", "ECMWF9": "ecmwf_wam", "ECMWF25": "ecmwf_wam025", "GFS16": "ncep_gfswave016", "GWAM": "gwam", "PICK": ""}
+          WEST = [(12.25, 118.75), (12.25, 119.5), (11.5, 117.5), (11.5, 118.5), (10.75, 117.25), (10.75, 118.25), (10.0, 116.75), (10.0, 117.75), (9.25, 116.25), (9.25, 117.0), (8.5, 116.5), (7.75, 116.25)]
+          EAST = [(11.65, 119.75), (11.5, 120.6), (11.5, 121.4), (11.0, 120.25), (10.9, 120.6), (10.6, 121.3), (10.5, 120.25), (10.25, 120.75), (10.0, 119.5), (9.75, 121.0),
+                  (9.5, 119.25), (9.5, 120.0), (9.0, 118.75), (9.0, 119.5), (8.75, 120.25), (8.5, 118.25), (8.5, 119.0), (8.0, 118.0), (8.0, 119.0), (7.75, 117.5)]
+          # the points of sea.yml, close to the towns on both sides
+          COAST = [(11.2, 119.2), (11.2, 119.8), (10.5, 118.9), (10.3, 119.6), (9.7, 118.3), (9.7, 119.0), (8.9, 117.2), (8.5, 117.75), (12.0, 119.8), (10.9, 121.3)]
+          PREV = os.environ.get("PREV_URL", "https://previous-runs-api.open-meteo.com/v1/forecast")
+          AIR = {"IFS": "ecmwf_ifs", "GFS": "gfs_global", "ICON": "icon_global", "AIFS": "ecmwf_aifs025_single", "UKMO": "ukmo_global_deterministic_10km", "GEM": "gem_global"}
+          WIND = ["metopb-ascat-asc-0.125", "metopb-ascat-des-0.125", "metopc-ascat-asc-0.125", "metopc-ascat-des-0.125", "hy2b-hscat-asc-0.25", "hy2b-hscat-des-0.25",
+                  "hy2c-hscat-asc-0.25", "hy2c-hscat-des-0.25", "oceansat3-oscat-asc-0.25", "oceansat3-oscat-des-0.25", "fy3e-windrad-asc-0.25", "fy3e-windrad-des-0.25"]
+          ALL_MIN = float(os.environ.get("ALL_MIN", "320"))
+          # minutes for the satellites, then the models start. The rest comes in the next run
+          SAT_MIN = float(os.environ.get("SAT_MIN", "170"))
+          MAX_GB = 60
+          START = time.time()
+          LOG = []
+          # the netCDF library does not like two readers at the same time
+          LOCK = threading.Lock()
+
+
+          EU = {"cfo": "CFOSAT", "c2": "CryoSat-2", "h2b": "HaiYang-2B", "h2c": "HaiYang-2C", "j3": "Jason-3", "al": "SARAL", "s3a": "Sentinel-3A", "s3b": "Sentinel-3B", "s6a": "Sentinel-6A", "s6b": "Sentinel-6B", "swon": "SWOT"}
+          SECRET = [x for x in (os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME", ""), os.environ.get("COPERNICUSMARINE_SERVICE_PASSWORD", "")) if x]
+
+
+          def say(x):
+              # the report is public: never a user name or password in it
+              for z in SECRET:
+                  x = x.replace(z, "***")
+              LOG.append(x)
+              print(x, flush=True)
+              open("out_waves/report.txt", "w").write("\n".join(LOG) + "\n")
+
+
+          def get(url, tries=4):
+              err = ""
+              for i in range(tries):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "palawan-rain test"}), timeout=180) as r:
+                          return r.read()
+                  except urllib.error.HTTPError as e:
+                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:150].replace("\n", " "))
+                      if e.code in (400, 401, 403, 404):
+                          break
+                      if e.code == 429:
+                          time.sleep(PAUSE * 60)
+                  except Exception as e:
+                      err = str(e)[:150]
+                  time.sleep(PAUSE * (3 + 5 * i))
+              raise RuntimeError(err)
+
+
+          def day_of(name):
+              """date inside a path: 20260131, 2026/031, 2026031 or 2026-01-31, None = not found"""
+              for p in (r"(20\d\d)(0[1-9]|1[0-2])([0-2]\d|3[01])(?!\d{1,2}(?!\d))", r"(20\d\d)-(\d\d)-(\d\d)"):
+                  for m in re.finditer(p, name):
+                      try:
+                          return dt.date(int(m[1]), int(m[2]), int(m[3]))
+                      except ValueError:
+                          pass
+              for m in re.finditer(r"(20\d\d)[/_.-]?([0-3]\d\d)(?!\d)", name):
+                  if 1 <= int(m[2]) <= 366:
+                      return dt.date(int(m[1]), 1, 1) + dt.timedelta(days=int(m[2]) - 1)
+              return None
+
+
+          def listing(url):
+              """names in a folder page, without links that go up or sort"""
+              names = re.findall(r'href="([^"?#]+)"', get(url).decode("utf-8", "replace"))
+              return [n for n in dict.fromkeys(names) if not n.startswith(("/", "http", "..", "javascript", "mailto"))]
+
+
+          def old_folder(path):
+              """a folder of a year, month or day that ended before the first day"""
+              m = re.search(r"(20\d\d)(?:/(\d{2,3}))?/$", path)
+              if not m:
+                  return False
+              if int(m[1]) < FIRST.year:
+                  return True
+              if m[2] and int(m[1]) == FIRST.year:
+                  n = int(m[2])
+                  return n < (FIRST.month if len(m[2]) == 2 else FIRST.timetuple().tm_yday)
+              return False
+
+
+          def walk(base):
+              """all .nc files below a folder: [path], newest folders first"""
+              files, todo, seen = [], [""], 0
+              while todo and seen < 1500:
+                  p = todo.pop(0)
+                  seen += 1
+                  for n in listing(base + p):
+                      if n.endswith("/"):
+                          if not old_folder(p + n) and p.count("/") < 5:
+                              todo.append(p + n)
+                      elif re.search(r"\.nc4?(\.gz)?$", n):
+                          files.append(p + n)
+              return files
+
+
+          def pick(names, wanted, bad=("rms", "std", "flag", "model", "num", "qual", "ecmwf", "ww3", "rate")):
+              low = {n.lower(): n for n in names}
+              for w in wanted:
+                  if w in low:
+                      return low[w]
+              for w in wanted:
+                  for n in low:
+                      if w in n and not any(b in n for b in bad):
+                          return low[n]
+              return None
+
+
+          def read(blob):
+              """points inside the box: [(time, lat, lon, m)], and the names of all variables"""
+              import netCDF4
+              import numpy as np
+              if blob[:2] == b"\x1f\x8b":
+                  blob = gzip.decompress(blob)
+              d = netCDF4.Dataset("x.nc", memory=blob)
+              names = list(d.variables)
+              la, lo, ti, sw = pick(names, ["lat", "latitude"]), pick(names, ["lon", "longitude"]), pick(names, ["time"]), pick(names, ["swh", "swh_ku", "significant_wave_height"])
+              if not all((la, lo, ti, sw)):
+                  return None, names
+              f = lambda n: np.ma.filled(np.ma.asarray(d.variables[n][:], dtype=float), np.nan).ravel()
+              a, o, w = f(la), f(lo), f(sw)
+              t = f(ti)
+              o = np.where(o > 180, o - 360, o)
+              if not len(a) == len(o) == len(w) == len(t):
+                  return None, names + ["different lengths"]
+              q = (a >= BOX[0]) & (a <= BOX[1]) & (o >= BOX[2]) & (o <= BOX[3]) & (w >= 0) & (w < 20) & np.isfinite(t)
+              out = []
+              if q.any():
+                  for i, z in zip(np.where(q)[0], netCDF4.num2date(t[q], d.variables[ti].units, only_use_cftime_datetimes=False, only_use_python_datetimes=True)):
+                      out.append((z.strftime("%Y-%m-%dT%H:%M:%S"), round(float(a[i]), 4), round(float(o[i]), 4), round(float(w[i]), 2)))
+              d.close()
+              return out, names
+
+
+          def load(f):
+              return json.load(open(f)) if os.path.exists(f) else {}
+
+
+          def save(f, x):
+              json.dump(x, open(f + ".new", "w"), separators=(",", ":"))
+              os.replace(f + ".new", f)
+
+
+          def copernicus():
+              """number of satellites that are there, None = no account"""
+              if len(SECRET) < 2:
+                  say("Copernicus: no account in the GitHub secrets, NOAA is used")
+                  return None
+              import copernicusmarine
+              import pandas as pd
+              done, frames = load("out_waves/eu_done.json"), []
+              if os.path.exists("out_waves/eu.csv.gz"):
+                  frames.append(pd.read_csv("out_waves/eu.csv.gz"))
+              for k, name in EU.items():
+                  if k in done:
+                      continue
+                  try:
+                      d = copernicusmarine.read_dataframe(dataset_id="cmems_obs-wave_glo_phy-swh_nrt_%s-l3_PT1S" % k, minimum_latitude=BOX[0], maximum_latitude=BOX[1],
+                                                          minimum_longitude=BOX[2], maximum_longitude=BOX[3], start_datetime="%sT00:00:00" % FIRST, end_datetime="%sT23:59:59" % TODAY)
+                      d = d.reset_index() if "variable" not in d.columns or "time" not in d.columns else d
+                      names = sorted(map(str, d["variable"].unique()))
+                      use = next((v for w in ("VAVH", "SWH") for v in names if v.upper() == w), None) or next((v for v in names if re.search("VAVH|SWH", v.upper())), None)
+                      if len(d) and not use:
+                          raise RuntimeError("no wave height, only " + ", ".join(names))
+                      d = d[d["variable"].astype(str) == use]
+                      if "value_qc" in d.columns:
+                          # 1 = good, 2 = probably good, 0 = not checked
+                          d = d[pd.to_numeric(d["value_qc"], errors="coerce").fillna(0).isin([0, 1, 2])]
+                      t = pd.to_datetime(d["time"], unit="s", utc=True) if pd.api.types.is_numeric_dtype(d["time"]) else pd.to_datetime(d["time"], utc=True)
+                      x = pd.DataFrame({"time_utc": t.dt.strftime("%Y-%m-%dT%H:%M:%S"), "lat": d["latitude"].astype(float).round(4), "lon": d["longitude"].astype(float).round(4),
+                                        "wave_m": d["value"].astype(float).round(2), "satellite": k})
+                      x = x[(x.wave_m >= 0) & (x.wave_m < 20)].drop_duplicates()
+                      frames.append(x)
+                      pd.concat(frames).sort_values(["time_utc", "satellite"]).to_csv("out_waves/eu.csv.gz", index=False)
+                      done[k] = len(x)
+                      save("out_waves/eu_done.json", done)
+                      say("%s: %d wave heights on %d days (%s of %s)" % (name, len(x), x.time_utc.str[:10].nunique(), use, ", ".join(names)))
+                  except Exception as e:
+                      say("%s: %s %s" % (name, type(e).__name__, str(e)[:250].replace("\n", " ")))
+              say("Copernicus: %d satellites, %d wave heights" % (len(done), sum(done.values())))
+              return len(done)
+
+
+          def dutch():
+              """wind above the sea (KNMI): mean of the cells near each point, one line per pass. True = everything there"""
+              if len(SECRET) < 2:
+                  say("Dutch wind: needs the Copernicus account, left out")
+                  return True
+              import copernicusmarine
+              import numpy as np
+              done, lines = load("out_waves/wind_done.json"), []
+              if os.path.exists("out_waves/wind.csv.gz"):
+                  lines = list(csv.reader(gzip.open("out_waves/wind.csv.gz", "rt")))[1:]
+              pts = WEST + EAST + COAST
+              for k in WIND:
+                  if k in done:
+                      continue
+                  try:
+                      d = copernicusmarine.open_dataset(dataset_id="cmems_obs-wind_glo_phy_nrt_l3-%sdeg_P1D-i" % k, minimum_latitude=BOX[0], maximum_latitude=BOX[1], minimum_longitude=BOX[2],
+                                                        maximum_longitude=BOX[3], start_datetime="%sT00:00:00" % FIRST, end_datetime="%sT23:59:59" % TODAY)
+                      names = [str(n) for n in d.data_vars]
+                      ok = lambda n: "stress" not in n and "curl" not in n and "div" not in n and "bias" not in n
+                      mod = lambda n: "model" in n or "ecmwf" in n
+                      find = lambda word, m: next((n for n in names if word in n.lower() and mod(n.lower()) == m and ok(n.lower())), None)
+                      u, v, mu, mv = find("eastward", False), find("northward", False), find("eastward", True), find("northward", True)
+                      tm = next((n for n in names if "time" in n.lower()), None)
+                      if not u or not v:
+                          raise RuntimeError("no wind, only " + ", ".join(names))
+                      use = [n for n in (u, v, mu, mv, tm) if n]
+                      d = d[use].load()
+                      la, lo = d["latitude"].values, d["longitude"].values
+                      val = {n: d[n].transpose("time", "latitude", "longitude").values for n in use}
+                      if tm and np.issubdtype(val[tm].dtype, np.datetime64):
+                          z = val[tm]
+                          val[tm] = np.where(np.isnat(z), np.nan, (z - np.datetime64("1970-01-01T00:00:00")) / np.timedelta64(1, "s"))
+                          unit = "seconds since 1970-01-01"
+                      else:
+                          unit = d[tm].attrs.get("units", "") if tm else ""
+                      base = re.match(r"(second|minute|hour)s? since (\d{4})-(\d\d?)-(\d\d?)", unit)
+                      n = 0
+                      for i, day in enumerate(d["time"].values):
+                          day = str(day)[:10]
+                          for p in pts:
+                              q = (np.abs(la[:, None] - p[0]) <= 0.2) & (np.abs(lo[None, :] - p[1]) <= 0.2)
+                              a, b = val[u][i][q], val[v][i][q]
+                              g = np.isfinite(a) & np.isfinite(b)
+                              if g.sum() < 2:
+                                  continue
+                              mean = lambda name: "" if not name or not np.isfinite(val[name][i][q][g]).any() else "%.2f" % np.nanmean(val[name][i][q][g])
+                              t = day
+                              if base and np.isfinite(val[tm][i][q][g]).any():
+                                  sec = float(np.nanmean(val[tm][i][q][g].astype(float))) * {"second": 1, "minute": 60, "hour": 3600}[base[1]]
+                                  t = (dt.datetime(int(base[2]), int(base[3]), int(base[4])) + dt.timedelta(seconds=sec)).strftime("%Y-%m-%dT%H:%M")
+                              lines.append([t, p[0], p[1], mean(u), mean(v), mean(mu), mean(mv), int(g.sum()), k])
+                              n += 1
+                      with gzip.open("out_waves/wind.csv.gz.new", "wt", newline="") as fh:
+                          w = csv.writer(fh)
+                          w.writerow(["time_utc", "lat", "lon", "to_east_ms", "to_north_ms", "model_to_east_ms", "model_to_north_ms", "cells", "satellite"])
+                          w.writerows(sorted(lines, key=lambda x: (str(x[0]), str(x[8]))))
+                      os.replace("out_waves/wind.csv.gz.new", "out_waves/wind.csv.gz")
+                      done[k] = n
+                      save("out_waves/wind_done.json", done)
+                      say("Dutch wind %s: %d readings, first and last time %s, %s (used: %s; all: %s)" % (k, n, lines[-n][0] if n else "-", lines[-1][0] if n else "-", ", ".join(use), ", ".join(names)[:400]))
+                  except Exception as e:
+                      say("Dutch wind %s: %s %s" % (k, type(e).__name__, str(e)[:250].replace("\n", " ")))
+              say("Dutch wind: %d of %d parts, %d readings" % (len(done), len(WIND), len(lines)))
+              return len(done) >= len(WIND) - 3
+
+
+          def satellites():
+              """True when everything is there"""
+              done, open_ = load("out_waves/done.json"), 0
+              lines = []
+              if os.path.exists("out_waves/sat.csv.gz"):
+                  lines = list(csv.reader(gzip.open("out_waves/sat.csv.gz", "rt")))[1:]
+
+              def keep():
+                  with gzip.open("out_waves/sat.csv.gz.new", "wt", newline="") as fh:
+                      w = csv.writer(fh)
+                      w.writerow(["time_utc", "lat", "lon", "wave_m", "satellite"])
+                      w.writerows(sorted(map(tuple, lines)))
+                  os.replace("out_waves/sat.csv.gz.new", "out_waves/sat.csv.gz")
+                  save("out_waves/done.json", done)
+
+              for s in SATS:
+                  try:
+                      files = walk(NOAA + s + "/")
+                  except Exception as e:
+                      say("%s: the folder can't be read, %s" % (s, e))
+                      open_ += 1
+                      continue
+                  have = set(done.setdefault(s, []))
+                  dated = [(day_of(f), f) for f in files]
+                  use = sorted(((d, f) for d, f in dated if d and FIRST <= d <= TODAY), reverse=True)
+                  say("%s: %d files, %d in the last 12 months, for example %s" % (s, len(files), len(use), ", ".join(files[-2:]) or "none"))
+                  if files and not any(d for d, f in dated):
+                      say("%s: no date in the names, nothing done. Send this report to the Lab chat" % s)
+                      open_ += 1
+                      continue
+                  todo = [f for d, f in use if f not in have]
+                  if not todo:
+                      continue
+                  # one file first: which variables, how large?
+                  try:
+                      blob = get(NOAA + s + "/" + todo[0])
+                      pts, names = read(blob)
+                  except Exception as e:
+                      say("%s: the first file can't be read, %s" % (s, str(e)[:200]))
+                      open_ += 1
+                      continue
+                  gb = len(blob) * len(todo) / 1e9
+                  say("%s: %.2f MB a file, about %.1f GB in all, variables: %s" % (s, len(blob) / 1e6, gb, ", ".join(names)[:500]))
+                  if pts is None or gb > MAX_GB:
+                      say("%s: %s. Send this report to the Lab chat" % (s, "no wave height found" if pts is None else "too large"))
+                      open_ += 1
+                      continue
+
+                  def one(f):
+                      if time.time() - START > SAT_MIN * 60:
+                          return f, None, "time"
+                      try:
+                          blob = get(NOAA + s + "/" + f)
+                          with LOCK:
+                              p, _ = read(blob)
+                          return f, p, "" if p is not None else "no wave height"
+                      except Exception as e:
+                          return f, None, str(e)[:100]
+
+                  bad, late, new, n = 0, 0, 0, 0
+                  # downloads at the same time, a small number to be polite
+                  with ThreadPoolExecutor(5) as ex:
+                      for f, p, err in ex.map(one, todo):
+                          n += 1
+                          if err == "time":
+                              late += 1
+                          elif err:
+                              bad += 1
+                          else:
+                              have.add(f)
+                              new += len(p)
+                              lines.extend([list(map(str, x)) + [s] for x in p])
+                          if n % 400 == 0:
+                              done[s] = sorted(have)
+                              keep()
+                  done[s] = sorted(have)
+                  keep()
+                  open_ += late + (1 if bad > len(todo) * 0.05 else 0)
+                  say("%s: %d files read, %d wave heights near Palawan, %d not readable, %d left for the next run" % (s, n - bad - late, new, bad, late))
+              say("wave heights near Palawan in all: %d" % len(lines))
+              return open_ == 0
+
+
+          def ask(file, url, models, pts, hourly, extra, tidy):
+              """hourly values of models at points, 5 points and 60 days a request. True = everything there"""
+              out = json.load(gzip.open(file, "rt")) if os.path.exists(file) else {}
+              bad = 0
+              out["points"] = [list(p) for p in pts]
+              out.setdefault("first", str(FIRST))
+              out.setdefault("end", str(TODAY - dt.timedelta(days=1)))
+              first, end = dt.date.fromisoformat(out["first"]), dt.date.fromisoformat(out["end"])
+              data = out.setdefault("data", {})
+              for name, m in models.items():
+                  n, no, late = 0, 0, False
+                  for g in range(0, len(pts), 5):
+                      a = first
+                      while a <= end:
+                          b, key = min(end, a + dt.timedelta(days=59)), "%s|%d|%s" % (name, g, a)
+                          late = time.time() - START > ALL_MIN * 60
+                          # the same model fails 3 times: not asked again in this run
+                          if key not in data and no < 3 and not late:
+                              q = {"latitude": ",".join(str(p[0]) for p in pts[g:g + 5]), "longitude": ",".join(str(p[1]) for p in pts[g:g + 5]), "hourly": ",".join(hourly),
+                                   "timezone": "UTC", "start_date": a, "end_date": b, **extra}
+                              if m:
+                                  q["models"] = m
+                              try:
+                                  r = json.loads(get(url + "?" + urllib.parse.urlencode(q)))
+                                  r = r if isinstance(r, list) else [r]
+                                  if len(r) != len(pts[g:g + 5]):
+                                      raise RuntimeError("%d places in the answer" % len(r))
+                                  data[key] = [{"at": [x["latitude"], x["longitude"]], **{k: [None if v is None else round(v * f) for v in x["hourly"][h]] for h, (k, f) in zip(hourly, tidy)}} for x in r]
+                              except Exception as e:
+                                  no += 1
+                                  say("model %s from %s: %s" % (name, a, str(e)[:200]))
+                              # Open-Meteo counts this as about 21 requests, 5,000 an hour are free
+                              time.sleep(PAUSE * 16)
+                          if key not in data:
+                              bad += 1
+                          n += sum(v is not None for x in data.get(key, []) for v in x[tidy[0][0]])
+                          a = b + dt.timedelta(days=1)
+                      with gzip.open(file + ".new", "wt") as fh:
+                          json.dump(out, fh, separators=(",", ":"))
+                      os.replace(file + ".new", file)
+                  say("%s, model %s: %d values%s" % (os.path.basename(file), name, n, ", no time left, the rest in the next run" if late else ""))
+              return bad == 0
+
+
+          def main():
+              os.makedirs("out_waves", exist_ok=True)
+              try:
+                  n = copernicus()
+              except Exception as e:
+                  say("Copernicus: %s %s" % (type(e).__name__, str(e)[:250]))
+                  n = 0
+              # with an account and enough satellites NOAA is not needed
+              ok = n >= len(EU) - 2 if n and n >= 5 else satellites()
+              try:
+                  ok = dutch() and ok
+              except Exception as e:
+                  say("Dutch wind: %s %s" % (type(e).__name__, str(e)[:250]))
+                  ok = False
+              # waves in cm. PICK = what Open-Meteo takes by itself
+              ok = ask("out_waves/models.json.gz", SEA, MODELS, WEST + EAST, ["wave_height"], {}, [("cm", 100)]) and ok
+              # wind in 0.1 km/h and degrees (from), the forecast of the day before
+              ok = ask("out_waves/winds.json.gz", PREV, AIR, WEST + EAST + COAST, ["wind_speed_10m_previous_day1", "wind_direction_10m_previous_day1"], {"cell_selection": "sea"}, [("v", 10), ("d", 1)]) and ok
+              say("ready" if ok else "NOT ready: Run workflow again, it goes on where it stopped. The same message twice: send out_waves/report.txt to the Lab chat")
+
+
+          main()
+          WAVEEND
+          python3 -W ignore /tmp/waves.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_waves/*.json out_waves/*.gz out_waves/report.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "waves"
+          for i in $(seq 1 12); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
