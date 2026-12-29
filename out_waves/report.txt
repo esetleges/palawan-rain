@@ -1,0 +1,41 @@
+Copernicus: no account in the GitHub secrets, NOAA is used
+3a: 2553 files, 364 in the last 12 months, for example 3a_20261226.nc, 3a_20261227.nc
+3a: 0.50 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+3a: 364 files read, 12218 wave heights near Palawan, 0 not readable, 0 left for the next run
+3b: 2553 files, 364 in the last 12 months, for example 3b_20261226.nc, 3b_20261227.nc
+3b: 0.51 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+3b: 364 files read, 12582 wave heights near Palawan, 0 not readable, 0 left for the next run
+6a: 2207 files, 363 in the last 12 months, for example 6a_20261226.nc, 6a_20261227.nc
+6a: 0.44 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+6a: 363 files read, 11980 wave heights near Palawan, 0 not readable, 0 left for the next run
+6b: 109 files, 109 in the last 12 months, for example 6b_20261226.nc, 6b_20261227.nc
+6b: 0.44 MB a file, about 0.0 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+6b: 109 files read, 3523 wave heights near Palawan, 0 not readable, 0 left for the next run
+j3: 2478 files, 357 in the last 12 months, for example j3_20261226.nc, j3_20261227.nc
+j3: 0.53 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+j3: 357 files read, 12247 wave heights near Palawan, 0 not readable, 0 left for the next run
+c2: 2533 files, 353 in the last 12 months, for example c2_20261215.nc, c2_20261216.nc
+c2: 0.25 MB a file, about 0.1 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+c2: 353 files read, 8627 wave heights near Palawan, 0 not readable, 0 left for the next run
+sa: 2544 files, 364 in the last 12 months, for example sa_20261226.nc, sa_20261227.nc
+sa: 0.17 MB a file, about 0.1 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
+sa: 364 files read, 6131 wave heights near Palawan, 0 not readable, 0 left for the next run
+wave heights near Palawan in all: 67308
+Dutch wind: needs the Copernicus account, left out
+models.json.gz, model MFWAM: 280320 values
+models.json.gz, model ECMWF9: 280320 values
+models.json.gz, model ECMWF25: 280320 values
+models.json.gz, model GFS16: 280320 values
+models.json.gz, model GWAM: 280320 values
+models.json.gz, model PICK: 280320 values
+winds.json.gz, model IFS: 356874 values
+winds.json.gz, model GFS: 367920 values
+winds.json.gz, model ICON: 367920 values
+model AIFS from 2026-04-28: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
+model AIFS from 2026-10-25: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
+model AIFS from 2026-12-24: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
+winds.json.gz, model AIFS: 72600 values
+model UKMO from 2026-04-28: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
+winds.json.gz, model UKMO: 360720 values
+winds.json.gz, model GEM: 367920 values
+NOT ready: Run workflow again, it goes on where it stopped. The same message twice: send out_waves/report.txt to the Lab chat
