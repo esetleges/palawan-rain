@@ -1,0 +1,176 @@
+# Real sea temperature and real wind above the sea, both sides of Palawan. Starts by itself when this file is saved.
+# If a run is not ready: Actions, sea, Run workflow. It goes on where it stopped.
+name: sea
+on:
+  push:
+    paths: [".github/workflows/sea.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sea
+jobs:
+  sea:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: run
+        timeout-minutes: 50
+        run: |
+          cat > /tmp/sea.py <<'SEAEND'
+          # Real sea temperature around Palawan: NOAA Coral Reef Watch (satellite, 5 km, one value a day) and Open-Meteo marine (every hour)
+          # Real wind above the sea: NOAA NCEI Blended Seawinds (several satellites together, 25 km, every 6 hours)
+          # Result: out_sea/daily.json, hourly.json (Celsius) and wind.json (m/s to the east, to the north), times in UTC. Started again, it goes on where it stopped.
+          import csv, datetime as dt, io, json, os, time, urllib.error, urllib.parse, urllib.request
+
+          POINTS = {"elnido_w": (11.2, 119.2), "elnido_e": (11.2, 119.8), "sanvicente_w": (10.5, 118.9), "roxas_e": (10.3, 119.6), "napsan_w": (9.7, 118.3),
+                    "ppc_e": (9.7, 119.0), "rizal_w": (8.9, 117.2), "riotuba_e": (8.5, 117.75), "coron_w": (12.0, 119.8), "cuyo_e": (10.9, 121.3)}
+          FIRST, FIRST_HOUR = "2024-05-01", "2025-12-01"
+          NOAA = os.environ.get("NOAA_URL", "https://coastwatch.pfeg.noaa.gov/erddap/griddap/NOAA_DHW.csv")
+          NOAA2 = os.environ.get("NOAA2_URL", "https://coastwatch.noaa.gov/erddap/griddap/noaacrwsstDaily.csv")
+          SEA = os.environ.get("SEA_URL", "https://marine-api.open-meteo.com/v1/marine")
+          WIND = os.environ.get("WIND_URL", "https://coastwatch.noaa.gov/erddap/griddap/")
+          # name, times: the checked data until some weeks ago, and the fast data of the last weeks (160 x 6 hours)
+          WINDS = {"checked": ("noaacwBlendedWinds6hr", "[(2025-12-01T00:00:00Z):1:(last)]"), "fast": ("noaacwBlendednrtWinds6hr", "[last-160:1:last]")}
+          PAUSE = float(os.environ.get("SST_PAUSE", "3"))
+          LOG = []
+
+
+          def say(x):
+              LOG.append(x)
+              print(x, flush=True)
+              open("out_sea/report.txt", "w").write("\n".join(LOG) + "\n")
+
+
+          def get(url, tries=4):
+              err = ""
+              for i in range(tries):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "palawan-rain test"}), timeout=180) as r:
+                          return r.read().decode("utf-8")
+                  except urllib.error.HTTPError as e:
+                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:200].replace("\n", " "))
+                      if e.code in (400, 404):
+                          break
+                  except Exception as e:
+                      err = str(e)[:200]
+                  time.sleep(PAUSE * (3 + 5 * i))
+              raise RuntimeError(err)
+
+
+          def noaa(lat, lon):
+              """one value a day; the second server only when the first one does not answer"""
+              errors = []
+              for base, name in ((NOAA, "CRW_SST"), (NOAA2, "analysed_sst")):
+                  q = "%s[(%sT12:00:00Z):1:(last)][(%s):1:(%s)][(%s):1:(%s)]" % (name, FIRST, lat, lat, lon, lon)
+                  try:
+                      rows = list(csv.reader(io.StringIO(get(base + "?" + urllib.parse.quote(q, safe="():,")))))
+                      i = rows[0].index(name)
+                      out = {}
+                      # the second line holds the units
+                      for r in rows[2:]:
+                          if len(r) > i and r[i] not in ("", "NaN"):
+                              v = float(r[i])
+                              out[r[0][:10]] = round(v - 273.15 if v > 200 else v, 2)
+                      if len(out) < 100:
+                          raise RuntimeError("only %d days, maybe land" % len(out))
+                      return out, name
+                  except Exception as e:
+                      errors.append("%s: %s" % (name, str(e)[:200]))
+                  time.sleep(PAUSE)
+              raise RuntimeError(" | ".join(errors))
+
+
+          def wind(which, lat, lon):
+              """{time: [to the east, to the north]} in m/s, 10 m above the sea"""
+              name, times = WINDS[which]
+              at = "%s[(10.0):1:(10.0)][(%s):1:(%s)][(%s):1:(%s)]" % (times, lat, lat, lon, lon)
+              q = "u_wind%s,v_wind%s" % (at, at)
+              rows = list(csv.reader(io.StringIO(get(WIND + name + ".csv?" + urllib.parse.quote(q, safe="():,")))))
+              u, v = rows[0].index("u_wind"), rows[0].index("v_wind")
+              out = {}
+              for r in rows[2:]:
+                  if len(r) > max(u, v) and "NaN" not in (r[u], r[v]) and r[u] and r[v]:
+                      out[r[0][:13]] = [round(float(r[u]), 2), round(float(r[v]), 2)]
+              if not out:
+                  raise RuntimeError("no values, maybe land")
+              return out
+
+
+          def load(f):
+              return json.load(open(f)) if os.path.exists(f) else {}
+
+
+          def save(f, x):
+              json.dump(x, open(f + ".new", "w"), separators=(",", ":"))
+              os.replace(f + ".new", f)
+
+
+          def main():
+              os.makedirs("out_sea", exist_ok=True)
+              bad = 0
+              day = load("out_sea/daily.json")
+              for k, (lat, lon) in POINTS.items():
+                  if k in day:
+                      continue
+                  try:
+                      day[k], name = noaa(lat, lon)
+                      save("out_sea/daily.json", day)
+                      v = list(day[k].values())
+                      say("daily %s: %d days, %s to %s, %.1f to %.1f C (%s)" % (k, len(v), min(day[k]), max(day[k]), min(v), max(v), name))
+                  except Exception as e:
+                      bad += 1
+                      say("daily %s: FAILED, %s" % (k, str(e)[:400]))
+                  time.sleep(PAUSE)
+              blow = load("out_sea/wind.json")
+              for which in WINDS:
+                  for k, (lat, lon) in POINTS.items():
+                      if k in blow.get(which, {}):
+                          continue
+                      try:
+                          x = wind(which, lat, lon)
+                          blow.setdefault(which, {})[k] = x
+                          save("out_sea/wind.json", blow)
+                          say("wind %s %s: %d times, %s to %s" % (which, k, len(x), min(x), max(x)))
+                      except Exception as e:
+                          bad += 1
+                          say("wind %s %s: FAILED, %s" % (which, k, str(e)[:300]))
+                      time.sleep(PAUSE)
+              hour = load("out_sea/hourly.json")
+              a, end = dt.date.fromisoformat(FIRST_HOUR), dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)
+              while a <= end:
+                  b = min(end, a + dt.timedelta(days=30))
+                  if str(a) not in hour:
+                      try:
+                          q = {"latitude": ",".join(str(p[0]) for p in POINTS.values()), "longitude": ",".join(str(p[1]) for p in POINTS.values()),
+                               "hourly": "sea_surface_temperature", "timezone": "UTC", "start_date": a, "end_date": b}
+                          r = json.loads(get(SEA + "?" + urllib.parse.urlencode(q)))
+                          r = r if isinstance(r, list) else [r]
+                          if len(r) != len(POINTS):
+                              raise RuntimeError("%d places in the answer" % len(r))
+                          x = {k: z["hourly"]["sea_surface_temperature"] for k, z in zip(POINTS, r)}
+                          n = sum(v is not None for z in x.values() for v in z)
+                          if n:
+                              hour[str(a)] = x
+                              save("out_sea/hourly.json", hour)
+                          say("hourly %s to %s: %d values" % (a, b, n))
+                      except Exception as e:
+                          bad += 1
+                          say("hourly %s: FAILED, %s" % (a, str(e)[:300]))
+                      time.sleep(PAUSE)
+                  a = b + dt.timedelta(days=1)
+              say("ready" if not bad else "NOT ready, %d parts open: Run workflow again, it goes on where it stopped" % bad)
+
+
+          main()
+          SEAEND
+          python3 -W ignore /tmp/sea.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          git add out_sea/*.json out_sea/report.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "sea temperature and wind"
+          for i in $(seq 1 12); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
