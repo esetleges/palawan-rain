@@ -1,0 +1,33 @@
+2025-12, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2025-12-01: 5 problems (0340 band 3: no tiles; 0340 band 5: no tiles) | rain files 30 of 31 | 2792 MB loaded, 24 s, file 0.68 MB
+2025-12-02: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2764 MB loaded, 23 s, file 0.77 MB
+2025-12-03: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2791 MB loaded, 24 s, file 0.82 MB
+2025-12-04: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2807 MB loaded, 25 s, file 0.77 MB
+2025-12-05: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2820 MB loaded, 23 s, file 0.85 MB
+2025-12-06: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2808 MB loaded, 22 s, file 0.65 MB
+2025-12-07: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2813 MB loaded, 21 s, file 0.88 MB
+2025-12-08: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2799 MB loaded, 21 s, file 0.91 MB
+2025-12-09: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2788 MB loaded, 21 s, file 0.85 MB
+2025-12-10: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2763 MB loaded, 21 s, file 0.71 MB
+2025-12-11: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2775 MB loaded, 21 s, file 0.63 MB
+2025-12-12: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2785 MB loaded, 22 s, file 0.72 MB
+2025-12-13: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2811 MB loaded, 21 s, file 0.78 MB
+2025-12-14: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2817 MB loaded, 21 s, file 0.73 MB
+2025-12-15: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2805 MB loaded, 22 s, file 0.69 MB
+2025-12-16: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2825 MB loaded, 22 s, file 0.79 MB
+2025-12-17: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2833 MB loaded, 21 s, file 0.80 MB
+2025-12-18: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2841 MB loaded, 21 s, file 0.89 MB
+2025-12-19: 10 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 29 of 31 | 2741 MB loaded, 21 s, file 0.89 MB
+2025-12-20: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2832 MB loaded, 21 s, file 0.92 MB
+2025-12-21: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2811 MB loaded, 21 s, file 0.78 MB
+2025-12-22: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2837 MB loaded, 22 s, file 0.97 MB
+2025-12-23: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2825 MB loaded, 22 s, file 0.82 MB
+2025-12-24: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2751 MB loaded, 23 s, file 0.74 MB
+2025-12-25: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2812 MB loaded, 22 s, file 0.77 MB
+2025-12-26: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2828 MB loaded, 22 s, file 0.72 MB
+2025-12-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2808 MB loaded, 22 s, file 0.87 MB
+2025-12-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2830 MB loaded, 23 s, file 0.83 MB
+2025-12-29: 5 problems (0140 band 3: no tiles; 0140 band 5: no tiles) | rain files 30 of 31 | 2818 MB loaded, 23 s, file 0.89 MB
+2025-12-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2788 MB loaded, 23 s, file 0.88 MB
+2025-12-31: 20 problems (0000 band 3: no tiles; 0000 band 5: no tiles) | rain files 27 of 31 | 2497 MB loaded, 22 s, file 0.79 MB
+ready, 11 minutes, 87 GB
