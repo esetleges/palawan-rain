@@ -1,27 +1,28 @@
-Copernicus: no account in the GitHub secrets, NOAA is used
-3a: 2553 files, 364 in the last 12 months, for example 3a_20261226.nc, 3a_20261227.nc
-3a: 0.50 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-3a: 364 files read, 12218 wave heights near Palawan, 0 not readable, 0 left for the next run
-3b: 2553 files, 364 in the last 12 months, for example 3b_20261226.nc, 3b_20261227.nc
-3b: 0.51 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-3b: 364 files read, 12582 wave heights near Palawan, 0 not readable, 0 left for the next run
-6a: 2207 files, 363 in the last 12 months, for example 6a_20261226.nc, 6a_20261227.nc
-6a: 0.44 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-6a: 363 files read, 11980 wave heights near Palawan, 0 not readable, 0 left for the next run
-6b: 109 files, 109 in the last 12 months, for example 6b_20261226.nc, 6b_20261227.nc
-6b: 0.44 MB a file, about 0.0 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-6b: 109 files read, 3523 wave heights near Palawan, 0 not readable, 0 left for the next run
-j3: 2478 files, 357 in the last 12 months, for example j3_20261226.nc, j3_20261227.nc
-j3: 0.53 MB a file, about 0.2 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-j3: 357 files read, 12247 wave heights near Palawan, 0 not readable, 0 left for the next run
-c2: 2533 files, 353 in the last 12 months, for example c2_20261215.nc, c2_20261216.nc
-c2: 0.25 MB a file, about 0.1 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-c2: 353 files read, 8627 wave heights near Palawan, 0 not readable, 0 left for the next run
-sa: 2544 files, 364 in the last 12 months, for example sa_20261226.nc, sa_20261227.nc
-sa: 0.17 MB a file, about 0.1 GB in all, variables: time, lat, lon, sla, swh, wind_speed_alt
-sa: 364 files read, 6131 wave heights near Palawan, 0 not readable, 0 left for the next run
-wave heights near Palawan in all: 67308
-Dutch wind: needs the Copernicus account, left out
+CFOSAT: 10535 wave heights on 171 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+CryoSat-2: 11994 wave heights on 174 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+HaiYang-2B: 9451 wave heights on 158 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+HaiYang-2C: 5046 wave heights on 70 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+Jason-3: 12466 wave heights on 171 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+SARAL: 12379 wave heights on 205 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+Sentinel-3A: 11594 wave heights on 187 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+Sentinel-3B: 11667 wave heights on 207 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+Sentinel-6A: 8839 wave heights on 111 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+Sentinel-6B: 1034 wave heights on 8 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+SWOT: 12024 wave heights on 174 days (VAVH of VAVH, VAVH_UNFILTERED, WIND_SPEED)
+Copernicus: 11 satellites, 107029 wave heights
+Dutch wind metopb-ascat-asc-0.125: 6175 readings, first and last time 2025-12-29, 2026-12-28 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind metopb-ascat-des-0.125: 6206 readings, first and last time 2025-12-30, 2026-12-27 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind metopc-ascat-asc-0.125: 6161 readings, first and last time 2025-12-29, 2026-12-28 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind metopc-ascat-des-0.125: 6222 readings, first and last time 2025-12-29, 2026-12-28 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind hy2b-hscat-asc-0.25: 2354 readings, first and last time 2025-12-29, 2026-12-27 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind hy2b-hscat-des-0.25: 2165 readings, first and last time 2025-12-30, 2026-12-25 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind hy2c-hscat-asc-0.25: 2370 readings, first and last time 2025-12-31, 2026-12-25 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind hy2c-hscat-des-0.25: 2412 readings, first and last time 2025-12-31, 2026-12-27 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind oceansat3-oscat-asc-0.25: 8355 readings, first and last time 2025-12-29, 2026-12-27 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind oceansat3-oscat-des-0.25: 8979 readings, first and last time 2025-12-29, 2026-12-27 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind fy3e-windrad-asc-0.25: 2907 readings, first and last time 2026-05-11, 2026-12-27 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind fy3e-windrad-des-0.25: 2657 readings, first and last time 2026-05-13, 2026-12-26 (used: eastward_wind, northward_wind, model_eastward_wind, model_northward_wind, local_solar_time; all: eastward_stress, eastward_wind, local_solar_time, measurement_time, mle_residual, model_air_density, model_eastward_stress, model_eastward_wind, model_northward_stress, model_northward_wind, model_stress_curl, model_stress_divergence, model_stress_magnitude, model_wind_curl, model_wind_divergence, model_wind_speed, model_wind_to_dir, northward_stress, northward_wind, processing_status, stress_curl)
+Dutch wind: 12 of 12 parts, 56963 readings
 models.json.gz, model MFWAM: 280320 values
 models.json.gz, model ECMWF9: 280320 values
 models.json.gz, model ECMWF25: 280320 values
@@ -31,11 +32,7 @@ models.json.gz, model PICK: 280320 values
 winds.json.gz, model IFS: 356874 values
 winds.json.gz, model GFS: 367920 values
 winds.json.gz, model ICON: 367920 values
-model AIFS from 2026-04-28: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
-model AIFS from 2026-10-25: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
-model AIFS from 2026-12-24: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
-winds.json.gz, model AIFS: 72600 values
-model UKMO from 2026-04-28: HTTP 502 <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> <hr><center>nginx</center> </body> </html> 
-winds.json.gz, model UKMO: 360720 values
+winds.json.gz, model AIFS: 367920 values
+winds.json.gz, model UKMO: 367920 values
 winds.json.gz, model GEM: 367920 values
-NOT ready: Run workflow again, it goes on where it stopped. The same message twice: send out_waves/report.txt to the Lab chat
+ready
