@@ -1,0 +1,32 @@
+2025-04, names of the bands: {3: '005-B11', 5: '020-B11', 6: '020-B11', 13: '020-B12', 15: '020-B12'}
+2025-04-01: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2807 MB loaded, 22 s, file 0.73 MB
+2025-04-02: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2811 MB loaded, 21 s, file 0.66 MB
+2025-04-03: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2805 MB loaded, 21 s, file 0.76 MB
+2025-04-04: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2825 MB loaded, 21 s, file 0.84 MB
+2025-04-05: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2783 MB loaded, 21 s, file 0.81 MB
+2025-04-06: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2790 MB loaded, 21 s, file 0.86 MB
+2025-04-07: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2788 MB loaded, 22 s, file 0.89 MB
+2025-04-08: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2766 MB loaded, 21 s, file 0.91 MB
+2025-04-09: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2771 MB loaded, 21 s, file 0.89 MB
+2025-04-10: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2779 MB loaded, 21 s, file 0.83 MB
+2025-04-11: 10 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 29 of 31 | 2654 MB loaded, 21 s, file 0.59 MB
+2025-04-12: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2733 MB loaded, 21 s, file 0.92 MB
+2025-04-13: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2784 MB loaded, 21 s, file 0.94 MB
+2025-04-14: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2783 MB loaded, 21 s, file 0.84 MB
+2025-04-15: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2779 MB loaded, 19 s, file 0.78 MB
+2025-04-16: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2762 MB loaded, 19 s, file 0.64 MB
+2025-04-17: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2730 MB loaded, 18 s, file 0.73 MB
+2025-04-18: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2715 MB loaded, 18 s, file 0.63 MB
+2025-04-19: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2729 MB loaded, 19 s, file 0.73 MB
+2025-04-20: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2719 MB loaded, 18 s, file 0.74 MB
+2025-04-21: 15 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 28 of 31 | 2551 MB loaded, 18 s, file 0.68 MB
+2025-04-22: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2731 MB loaded, 19 s, file 0.82 MB
+2025-04-23: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2732 MB loaded, 18 s, file 0.75 MB
+2025-04-24: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2732 MB loaded, 19 s, file 0.84 MB
+2025-04-25: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2745 MB loaded, 19 s, file 0.87 MB
+2025-04-26: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2765 MB loaded, 18 s, file 0.96 MB
+2025-04-27: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2761 MB loaded, 18 s, file 1.01 MB
+2025-04-28: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2768 MB loaded, 18 s, file 0.89 MB
+2025-04-29: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2783 MB loaded, 18 s, file 0.83 MB
+2025-04-30: 5 problems (0240 band 3: no tiles; 0240 band 5: no tiles) | rain files 30 of 31 | 2773 MB loaded, 19 s, file 0.97 MB
+ready, 10 minutes, 83 GB
