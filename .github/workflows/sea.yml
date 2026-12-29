@@ -1,5 +1,5 @@
 # Real sea temperature and real wind above the sea, both sides of Palawan. Starts by itself when this file is saved.
-# If a run is not ready: Actions, sea, Run workflow. It goes on where it stopped.
+# Three parts, each one is saved at once. If a part is not ready: Actions, sea in the list on the left, Run workflow.
 name: sea
 on:
   push:
@@ -11,33 +11,48 @@ concurrency: sea
 jobs:
   sea:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - name: run
-        timeout-minutes: 50
+        with:
+          ref: main
+      - name: prepare
         run: |
           mkdir -p out_sea
+          cat > /tmp/save.sh <<'SAVEEND'
+          # puts the files of out_sea on top of the newest state of the project
+          set -e
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          rm -rf /tmp/keep && mkdir -p /tmp/keep out_sea && rm -f out_sea/*.new && cp -r out_sea/. /tmp/keep/
+          for i in $(seq 1 8); do
+            git fetch -q origin main && git reset -q --hard origin/main
+            mkdir -p out_sea && cp -r /tmp/keep/. out_sea/ && git add out_sea
+            git diff --cached --quiet && exit 0
+            git commit -q -m "sea: $1" && git push -q origin HEAD:main && exit 0
+            sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
+          SAVEEND
           cat > /tmp/sea.py <<'SEAEND'
           # Real sea temperature around Palawan: Open-Meteo marine (every hour) and NOAA Coral Reef Watch (satellite, 5 km, one value a day)
           # Real wind above the sea: NOAA NCEI Blended Seawinds (several satellites together, 25 km, every 6 hours)
           # Result: out_sea/hourly.json, daily.json (Celsius) and wind.json (m/s to the east, to the north), times in UTC. Started again, it goes on where it stopped.
-          import csv, datetime as dt, io, json, math, os, time, urllib.error, urllib.parse, urllib.request
+          import csv, datetime as dt, io, json, math, os, subprocess, sys, time, urllib.parse
 
           POINTS = {"elnido_w": (11.2, 119.2), "elnido_e": (11.2, 119.8), "sanvicente_w": (10.5, 118.9), "roxas_e": (10.3, 119.6), "napsan_w": (9.7, 118.3),
                     "ppc_e": (9.7, 119.0), "rizal_w": (8.9, 117.2), "riotuba_e": (8.5, 117.75), "coron_w": (12.0, 119.8), "cuyo_e": (10.9, 121.3)}
           FIRST, FIRST_HOUR = dt.date(2024, 5, 1), dt.date(2025, 12, 1)
           LOW, HIGH, LEFT, RIGHT = 8.25, 12.25, 117.0, 121.5
           SEA = os.environ.get("SEA_URL", "https://marine-api.open-meteo.com/v1/marine")
-          # server, name of the value: the second one only when the first one does not answer
-          DAILY = [(os.environ.get("NOAA_URL", "https://coastwatch.pfeg.noaa.gov/erddap/griddap/NOAA_DHW.csv"), "CRW_SST"),
-                   (os.environ.get("NOAA2_URL", "https://coastwatch.noaa.gov/erddap/griddap/noaacrwsstDaily.csv"), "analysed_sst")]
+          # server, name of the value. coastwatch.pfeg.noaa.gov did not answer on Dec 29 2026 and is out
+          DAILY = [(os.environ.get("NOAA2_URL", "https://coastwatch.noaa.gov/erddap/griddap/noaacrwsstDaily.csv"), "analysed_sst")]
           WIND = os.environ.get("WIND_URL", "https://coastwatch.noaa.gov/erddap/griddap/")
           # checked = until some weeks ago, fast = the last weeks
           WINDS = {"checked": "noaacwBlendedWinds6hr", "fast": "noaacwBlendednrtWinds6hr"}
           PAUSE = float(os.environ.get("SST_PAUSE", "2"))
-          WAIT = float(os.environ.get("SST_WAIT", "100"))
-          STOP = float(os.environ.get("SST_STOP", "2400"))
+          WAIT = float(os.environ.get("SST_WAIT", "90"))
+          STOP = float(os.environ.get("SST_STOP", "600"))
+          PART = sys.argv[1]
           START = time.time()
           LOG = []
 
@@ -50,7 +65,7 @@ jobs:
               x = "%4.1f min  %s" % ((time.time() - START) / 60, x)
               LOG.append(x)
               print(x, flush=True)
-              open("out_sea/report.txt", "w").write("\n".join(LOG) + "\n")
+              open("out_sea/report_%s.txt" % PART, "w").write("\n".join(LOG) + "\n")
 
 
           def late():
@@ -61,15 +76,15 @@ jobs:
               err = ""
               for i in range(tries):
                   time.sleep(PAUSE * (1 + 4 * i))
-                  try:
-                      with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "palawan-rain test"}), timeout=WAIT) as r:
-                          return r.read().decode("utf-8")
-                  except urllib.error.HTTPError as e:
-                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:300].replace("\n", " "))
-                      if e.code in (400, 404):
-                          raise NotThere(err)
-                  except Exception as e:
-                      err = str(e)[:200]
+                  # curl stops for sure: seconds for the whole answer and a largest size, also when a server sends drop by drop
+                  r = subprocess.run(["curl", "-sS", "-g", "--connect-timeout", "20", "--max-time", str(WAIT), "--max-filesize", "30000000", "-A", "palawan-rain test",
+                                      "-w", "\n%{http_code}", url], capture_output=True, text=True, timeout=WAIT + 30)
+                  text, _, code = r.stdout.rpartition("\n")
+                  if code == "200" and r.returncode == 0:
+                      return text
+                  err = "HTTP %s, curl %d %s %s" % (code, r.returncode, r.stderr.strip()[:120], " ".join(text[:300].split()) if code != "200" else "")
+                  if code in ("400", "404"):
+                      raise NotThere(err)
               raise RuntimeError(err)
 
 
@@ -213,24 +228,35 @@ jobs:
 
           def main():
               os.makedirs("out_sea", exist_ok=True)
-              say("start")
+              say("start " + PART)
               yesterday = dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)
-              a, b, c = hourly(yesterday), daily(yesterday), winds(yesterday)
-              say("open months: hourly %d, daily %d, wind %d" % (a, b, c))
-              say("NOT ready: Run workflow again, it goes on where it stopped" if a + b + c else "ready")
+              n = {"hourly": hourly, "daily": daily, "wind": winds}[PART](yesterday)
+              say("NOT ready, %d months open: Run workflow again, it goes on where it stopped" % n if n else "ready")
 
 
           main()
           SEAEND
-          python3 -W ignore /tmp/sea.py
-      - name: save
+      - name: water every hour (Open-Meteo)
         if: always()
-        run: |
-          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
-          rm -f out_sea/*.new
-          [ -n "$(ls -A out_sea 2>/dev/null)" ] || echo "stopped before the first line" > out_sea/report.txt
-          git add out_sea
-          git diff --cached --quiet && exit 0
-          git commit -m "sea temperature and wind"
-          for i in $(seq 1 12); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
-          exit 1
+        timeout-minutes: 13
+        run: ulimit -v 3000000; timeout -k 10 720 python3 -W ignore /tmp/sea.py hourly || true
+      - name: save hourly
+        if: always()
+        timeout-minutes: 4
+        run: bash /tmp/save.sh hourly
+      - name: water every day (satellite, NOAA)
+        if: always()
+        timeout-minutes: 13
+        run: ulimit -v 3000000; timeout -k 10 720 python3 -W ignore /tmp/sea.py daily || true
+      - name: save daily
+        if: always()
+        timeout-minutes: 4
+        run: bash /tmp/save.sh daily
+      - name: wind above the sea (satellites, NOAA)
+        if: always()
+        timeout-minutes: 13
+        run: ulimit -v 3000000; timeout -k 10 720 python3 -W ignore /tmp/sea.py wind || true
+      - name: save wind
+        if: always()
+        timeout-minutes: 4
+        run: bash /tmp/save.sh wind
