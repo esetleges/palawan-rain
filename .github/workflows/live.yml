@@ -1,0 +1,561 @@
+# Live test, technical part, until January 14, 2027: do the new satellite pictures come fast enough? Every 20 minutes by day. Nothing of it is on the site.
+# FIRST upload live_model.npz to the main page of the project (Add file, Upload files), THEN save this file. It tests itself once (out_live/selftest.txt) and starts by itself every morning.
+name: live
+on:
+  push:
+    paths: [".github/workflows/live.yml"]
+  workflow_dispatch:
+  schedule:
+    # 06:37 and 11:41 in Palawan, 07:17 and 12:47 = second try, when GitHub forgets one
+    - cron: "37 22 * * *"
+    - cron: "17 23 * * *"
+    - cron: "41 3 * * *"
+    - cron: "47 4 * * *"
+permissions:
+  contents: write
+concurrency: live
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # always the newest state, also when the run had to wait
+          ref: main
+          sparse-checkout: |
+            out_live
+            out_day2/2026-12
+      - run: pip install --quiet h5py numpy requests
+      - name: pictures and chance of rain
+        env:
+          LIVE_TEST: ${{ github.event_name != 'schedule' && '1' || '0' }}
+        run: |
+          cat > /tmp/live.py <<'LIVEEND'
+          # Live test (technical part, January 2027): chance of rain within 10 km in the next hour (20 to 80 minutes after the picture), for 9 places in Palawan, by day.
+          # Two numbers for each picture: rain_only = learned from the NOAA rain of Himawari-9, merged = the same + the pictures. The learned program is frozen (live_model.npz).
+          # Every line is written before the rain and never changed. This is a test, not a forecast for anybody.
+          # Data: NOAA Open Data Dissemination, buckets noaa-himawari9 and noaa-enterprise-rainrate-pds (Himawari-9).
+          import collections, datetime as dt, glob, io, math, os, re, subprocess, time, traceback, urllib.parse
+          from concurrent.futures import ThreadPoolExecutor
+          import h5py, numpy as np, requests
+
+          BASE = os.environ.get("CLOUD_BASE", "https://noaa-himawari9.s3.amazonaws.com")
+          RAIN = os.environ.get("RAIN_BASE", "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com")
+          MONTH = os.environ.get("CLOUD_MONTH", "2026-07")
+          OUT = os.environ.get("CLOUD_OUT", "out_day2") + "/" + MONTH
+          BANDS = [3, 5, 6, 13, 15]
+          TILES = {"027", "028", "037", "038"}             # the tiles over Palawan, found with day.yml
+          PLACES = [("p03", 11.18, 119.4), ("p09", 9.99, 118.97), ("p08", 10.02, 118.81), ("p12", 9.72, 118.46), ("p11", 9.74, 118.76),
+                    ("p14", 9.28, 118.43), ("p16", 8.97, 118.0), ("p18", 8.59, 117.4), ("p01", 12.0, 120.2)]
+          LAYER = ["3", "3s", "5", "6", "13", "15", "rr"]
+          MAX_S = 150 * 60                                 # stop in time, a new start goes on where this one ended
+          F = 20466275 / 65536
+          LOG, S, LOAD = [], requests.Session(), collections.Counter()
+          S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=40))
+
+
+          def get(url, **k):
+              err = ""
+              for i in range(4):
+                  try:
+                      r = S.get(url, timeout=120, **k)
+                      if r.status_code in (200, 206):
+                          return r
+                      if r.status_code in (403, 404):
+                          raise FileNotFoundError("HTTP %d %s" % (r.status_code, url))
+                      err = "HTTP %d" % r.status_code
+                  except requests.RequestException as e:
+                      err = str(e)
+                  time.sleep(1 + 3 * i)
+              raise OSError(err)
+
+
+          def names(prefix, base=BASE):
+              """all files with this first part of the name, also more than 1000"""
+              out, more = [], ""
+              while True:
+                  x = get(base + "/?list-type=2&max-keys=1000&prefix=" + prefix + more).text
+                  out += [(a, int(b)) for a, b in re.findall(r"<Key>([^<]+\.nc)</Key>.*?<Size>(\d+)</Size>", x, re.S)]
+                  t = re.search(r"<NextContinuationToken>([^<]+)<", x)
+                  if not t:
+                      return out
+                  more = "&continuation-token=" + urllib.parse.quote(t[1], safe="")
+
+
+          def folder(t):
+              return "AHI-L2-FLDK-ISatSS/" + t.strftime("%Y/%m/%d/%H%M") + "/"
+
+
+          def pixel(lat, lon):
+              """row and column (from 0) in the full disk of 5500 x 5500"""
+              la, lo = math.radians(lat), math.radians(lon - 140.7)
+              c = math.atan(0.993305616 * math.tan(la))
+              r = 6356.7523 / math.sqrt(1 - 0.00669438444 * math.cos(c) ** 2)
+              r1 = 42164 - r * math.cos(c) * math.cos(lo)
+              r2, r3 = -r * math.cos(c) * math.sin(lo), r * math.sin(c)
+              rn = math.sqrt(r1 * r1 + r2 * r2 + r3 * r3)
+              return 2749.5 + math.degrees(math.asin(-r3 / rn)) * F, 2749.5 + math.degrees(math.atan(-r2 / r1)) * F
+
+
+          def load(key):
+              b = get(BASE + "/" + key).content
+              LOAD["bytes"] += len(b)
+              return h5py.File(io.BytesIO(b), "r")
+
+
+          def scaled(d):
+              x = d[...]
+              at = {k: np.asarray(v).ravel()[0] for k, v in d.attrs.items() if k in ("scale_factor", "add_offset", "_FillValue", "missing_value")}
+              # numbers without a sign can be saved as numbers with a sign
+              if str(d.attrs.get("_Unsigned", "")).strip("b'").lower() == "true" and x.dtype.kind == "i":
+                  x = x.view("u%d" % x.dtype.itemsize)
+                  for k in ("_FillValue", "missing_value"):
+                      if k in at:
+                          at[k] = np.asarray(at[k]).astype("i%d" % x.dtype.itemsize).view(x.dtype)[()]
+              y = x.astype("f4" if x.ndim == 2 else "f8") * float(at.get("scale_factor", 1)) + float(at.get("add_offset", 0))
+              for k in ("_FillValue", "missing_value"):
+                  if k in at:
+                      y[x == at[k]] = np.nan
+              return y
+
+
+          def axes(h):
+              """angles of a tile in radian: x to the east, y to the north"""
+              x, y = scaled(h["x"]), scaled(h["y"])
+              u = 1e-6 if max(np.nanmax(abs(x)), np.nanmax(abs(y))) > 10 else 1.0
+              return x * u, y * u
+
+
+          def main_table(h):
+              c = []
+              h.visititems(lambda n, o: c.append((-o.size, n)) if isinstance(o, h5py.Dataset) and len(o.shape) == 2 else None)
+              return min(c)[1]
+
+
+          def grid():
+              """the box around Palawan in the full disk: first row, first column, rows, columns (even numbers)"""
+              q = [pixel(a, o) for a in (7.6, 12.5) for o in (116.6, 121.3)]
+              r0, r1 = int(min(v[0] for v in q)), int(max(v[0] for v in q)) + 1
+              c0, c1 = int(min(v[1] for v in q)), int(max(v[1] for v in q)) + 1
+              return r0, c0, (r1 - r0) // 2 * 2, (c1 - c0) // 2 * 2
+
+
+          R0, C0, NR, NC = grid()
+
+
+          def cells(x, y):
+              """which row and column of the box does each pixel of the tile belong to (2 km squares)"""
+              return (np.rint(2749.5 - np.degrees(y) * F) - R0).astype(int), (np.rint(2749.5 + np.degrees(x) * F) - C0).astype(int)
+
+
+          def picture(t, code, band):
+              """mean and spread of the small pixels in each square of 2 km"""
+              n, s, q = np.zeros(NR * NC), np.zeros(NR * NC), np.zeros(NR * NC)
+              for key, _ in names(folder(t) + "OR_HFD-%s-M1C%02d-T" % (code, band)):
+                  if re.search(r"-T(\d+)_", key)[1] not in TILES:
+                      continue
+                  with load(key) as h:
+                      r, c = cells(*axes(h))
+                      r_ok, c_ok = np.where((r >= 0) & (r < NR))[0], np.where((c >= 0) & (c < NC))[0]
+                      if not len(r_ok) or not len(c_ok):
+                          continue
+                      v = scaled(h[main_table(h)])[r_ok[0]:r_ok[-1] + 1, c_ok[0]:c_ok[-1] + 1].astype("f8")
+                  rr, cc = r[r_ok[0]:r_ok[-1] + 1], c[c_ok[0]:c_ok[-1] + 1]
+                  i = (rr[:, None] * NC + cc[None]).ravel()
+                  v = v.ravel()
+                  ok = ~np.isnan(v)
+                  n += np.bincount(i[ok], minlength=NR * NC)
+                  s += np.bincount(i[ok], v[ok], minlength=NR * NC)
+                  q += np.bincount(i[ok], v[ok] ** 2, minlength=NR * NC)
+              if not n.any():
+                  raise FileNotFoundError("no tiles")
+              with np.errstate(all="ignore"):
+                  m = s / n
+                  d = np.sqrt(np.maximum(q / n - m * m, 0))
+              return m.reshape(NR, NC), d.reshape(NR, NC), n.max()
+
+
+          def rain_files(day):
+              """time -> file of the NOAA rain, the newest version of a time wins"""
+              out = {}
+              for k, _ in names("Himawari-9/AHI-L2-FLDK-RainfallRate/%s/" % day.strftime("%Y/%m/%d"), RAIN):
+                  m = re.search(r"_s(\d{12})", k)
+                  if m:
+                      out[m[1]] = k
+              return out
+
+
+          def rain(key):
+              """NOAA rain in mm/h for the box"""
+              b = get(RAIN + "/" + key).content
+              LOAD["bytes"] += len(b)
+              with h5py.File(io.BytesIO(b), "r") as h:
+                  c = []
+                  h.visititems(lambda n, o: c.append(n) if isinstance(o, h5py.Dataset) and len(o.shape) >= 2 and o.shape[-1] == 5500 and o.shape[-2] == 5500 and re.search(r"rrqpe|rain", n, re.I) and not re.search(r"dqf|qual|flag|lat|lon|prob", n, re.I) else None)
+                  d = h[sorted(c, key=len)[0]]
+                  x = d[(0,) * (len(d.shape) - 2) + (slice(R0, R0 + NR), slice(C0, C0 + NC))]
+                  at = {k: np.asarray(v).ravel()[0] for k, v in d.attrs.items() if k in ("scale_factor", "add_offset", "_FillValue", "missing_value")}
+                  if str(np.asarray(d.attrs.get("_Unsigned", b"")).ravel()[0]).lower().find("true") >= 0:
+                      x = x.astype("u%d" % x.dtype.itemsize)
+              y = x.astype("f4") * float(at.get("scale_factor", 1)) + float(at.get("add_offset", 0) or 0)
+              for k in ("_FillValue", "missing_value"):
+                  if k in at:
+                      y[x == np.asarray(at[k]).astype(x.dtype)] = np.nan
+              y[~np.isfinite(y) | (y < 0) | (y > 500)] = np.nan
+              return y
+
+
+          SCALE = {"3": (200, 0, 4), "3s": (200, 0, 2), "5": (200, 0, 4), "6": (200, 0, 4), "13": (1.5, -240, 2), "15": (20, 60, 4), "rr": (4, 0, 1)}
+
+
+          def small(z, name, coarse):
+              """whole numbers 0 to 254, 255 = no data"""
+              a, b, step = SCALE[name]
+              w = np.clip(np.nan_to_num(z * a + b), 0, 254).round()
+              if coarse and step > 1:
+                  w = np.floor(w / step) * step
+              return np.where(np.isnan(z), 255, w).astype("u1")
+
+
+          def cut(z, r, c, n):
+              """square of 2 n + 1 around a place, 255 outside of the box"""
+              o = np.full((2 * n + 1, 2 * n + 1), 255, "u1")
+              y0, y1, x0, x1 = max(0, r - n), min(z.shape[0], r + n + 1), max(0, c - n), min(z.shape[1], c + n + 1)
+              o[y0 - r + n:y1 - r + n, x0 - c + n:x1 - c + n] = z[y0:y1, x0:x1]
+              return o
+
+
+          # ---------- numbers for the learned program (same as in the tests L51 / L55) ----------
+          yy, xx = np.indices((33, 33)) - 16
+          HAM = np.outer(np.hanning(33), np.hanning(33))
+          CE = [(a, b) for a in (-8, -4, 0, 4, 8) for b in (-8, -4, 0, 4, 8)]
+          DS = np.array([np.hypot(yy - a, xx - b) * 4.2 for a, b in CE]).reshape(25, -1)
+          RI = [6, 15, 30, 60]
+          W = {r: DS <= r for r in RI + [10] + [8 + .1 * x for x in (20, 40, 60, 80)]}
+
+
+          def ring(a, r, f):
+              a, w = a.reshape(len(a), -1), W[r]
+              if f == "mean":
+                  o = ~np.isnan(a)
+                  n = o.astype("f4") @ w.T.astype("f4")
+                  return np.where(n >= .5 * w.sum(1), np.nan_to_num(a).astype("f4") @ w.T.astype("f4") / np.maximum(n, 1), np.nan)
+              out = np.empty((len(a), 25), "f4")
+              for i in range(25):
+                  out[:, i] = (np.fmax if f == "max" else np.fmin).reduce(a[:, w[i]], 1)
+              return out
+
+
+          def move(t0, t2):
+              """how the cold clouds moved in 40 minutes, squares per minute"""
+              f = lambda t: np.where(np.isnan(t), 0, np.clip(280 - t, 0, None))
+              if np.isnan(t0).mean() > .3 or np.isnan(t2).mean() > .3:
+                  return 0., 0.
+              a, b = f(t0), f(t2)
+              a, b = (a - a.mean()) * HAM, (b - b.mean()) * HAM
+              if not a.any() or not b.any():
+                  return 0., 0.
+              c = np.fft.fftshift(np.fft.irfft2(np.conj(np.fft.rfft2(a)) * np.fft.rfft2(b), s=a.shape))
+              q = c[4:29, 4:29]
+              j = np.unravel_index(q.argmax(), q.shape)
+              return (j[0] - 12) / 40, (j[1] - 12) / 40
+
+
+          def sh(a, dy, dx):
+              o = np.full((33, 33), np.nan, "f4")
+              dy, dx = int(round(dy)), int(round(dx))
+              if abs(dy) < 33 and abs(dx) < 33:
+                  o[max(0, dy):33 + min(0, dy), max(0, dx):33 + min(0, dx)] = a[max(0, -dy):33 - max(0, dy), max(0, -dx):33 - max(0, dx)]
+              return o
+
+
+          def sun(d, k, p):
+              """sine of the height of the sun, picture k = 07:00 + 20 k minutes in Palawan"""
+              t = dt.datetime(d.year, d.month, d.day, 7) + dt.timedelta(minutes=20 * k)
+              n = t.timetuple().tm_yday
+              la, lo = math.radians(PLACES[p][1]), math.radians(PLACES[p][2])
+              de = math.radians(-23.44) * math.cos(2 * math.pi * (n + 10) / 365.24)
+              b = 2 * math.pi * (n - 81) / 364
+              eq = 9.87 * math.sin(2 * b) - 7.53 * math.cos(b) - 1.5 * math.sin(b)
+              h = math.radians(15 * (t.hour + t.minute / 60 - 8 + math.degrees(lo) / 15 + eq / 60 - 12))
+              return math.sin(la) * math.sin(de) + math.cos(la) * math.cos(de) * math.cos(h)
+
+
+          NONE = np.full((33, 33), 255, "u1")
+
+
+          def numbers(d, k, p, get_):
+              """get_(layer, k) = the 33 x 33 numbers of one place or NONE. Result: numbers of R and of M for the 25 middle points, the rain now, or a word why not"""
+              if sun(d, k, p) <= math.sin(math.radians(20)):
+                  return "sun too low"
+              g = lambda n, j: (lambda z: np.where(z == 255, np.nan, z.astype("f4")))(get_(n, j) if j >= 0 else NONE)
+              rr = [g("rr", k - j) / 4. for j in (0, 1, 2)]
+              X = []
+              for j in (0, 1, 2):
+                  c3, m = g("3", k - j) / 200, max(sun(d, k - j, p), .2) if k - j >= 0 else .2
+                  v = np.maximum(c3, .02)
+                  X.append({"bright": np.minimum(c3 / m, 1.5), "spread": np.minimum(g("3s", k - j) / 200 / m, .6), "1.6": np.clip(g("5", k - j) / 200 / v, 0, 2),
+                            "2.3": np.clip(g("6", k - j) / 200 / v, 0, 2), "top": g("13", k - j) / 1.5 + 160, "thin": g("15", k - j) / 20 - 3})
+              if np.isnan(rr[0]).mean() >= .3:
+                  return "no NOAA rain"
+              if np.isnan(X[0]["top"]).mean() >= .3 or np.isnan(X[0]["bright"]).mean() >= .3:
+                  return "no picture"
+              mv = move(X[2]["top"], X[0]["top"])
+              o = lambda a: a[None]
+              R = [ring(o(rr[0]), r, f) for r in RI for f in ("mean", "max")]
+              R += [ring(o(rr[1]), 15, "max"), ring(o(rr[1]), 30, "mean"), ring(o(rr[2]), 15, "max"), ring(o(rr[2]), 30, "mean")]
+              best = np.zeros((1, 25), "f4")
+              for x in (20, 40, 60, 80):
+                  best = np.fmax(best, ring(o(sh(rr[0], mv[0] * x, mv[1] * x)), 8 + .1 * x, "max"))
+              R += [best] + [np.full((1, 25), v, "f4") for v in (k, mv[0] * 25, mv[1] * 25)]
+              P1, P2, P3, P4 = [], [], [], []
+              for n in ("bright", "spread", "1.6", "2.3"):
+                  a = o(X[0][n])
+                  P1 += [ring(a, 6, "mean"), ring(a, 15, "mean"), ring(a, 30, "mean"), ring(a, 15, "min" if n in ("1.6", "2.3") else "max")]
+              for n in ("top", "thin"):
+                  a = o(X[0][n])
+                  P2 += [ring(a, 6, "mean"), ring(a, 15, "mean"), ring(a, 30, "mean"), ring(a, 15, "min")]
+              P2.append(ring(o(X[0]["top"]), 30, "min"))
+              cold = np.full((1, 25), 999, "f4")
+              for x in (20, 40, 60, 80):
+                  cold = np.fmin(cold, ring(o(sh(X[0]["top"], mv[0] * x, mv[1] * x)), 8 + .1 * x, "min"))
+              P2.append(cold)
+              for lag in (1, 2):
+                  for n, P in (("bright", P3), ("1.6", P3), ("top", P4)):
+                      a = o(X[0][n] - sh(X[lag][n], mv[0] * 20 * lag, mv[1] * 20 * lag))
+                      P += [ring(a, 6, "mean"), ring(a, 15, "mean"), ring(a, 15, "max" if n == "bright" else "min")]
+                      if n == "top":
+                          P += [ring(a, 30, "min"), ring((a < -4).astype("f4"), 30, "mean")]
+              r = np.stack(R, -1)[0].astype("f4")
+              return r, np.concatenate([r, np.stack(P1 + P2 + P3 + P4, -1)[0].astype("f4")], 1), float(ring(o(rr[0]), 10, "max")[0, 12])
+
+
+          def chance(z, name, X):
+              m = {k: z[name + "_" + k] for k in ("start", "feat", "thr", "left", "right", "miss", "leaf", "val")}
+              s, out, ix = m["start"], np.full(len(X), float(z[name + "_base"])), np.arange(len(X))
+              for i in range(len(s) - 1):
+                  q = slice(s[i], s[i + 1])
+                  t = {k: m[k][q] for k in m if k != "start"}
+                  n = np.zeros(len(X), int)
+                  while True:
+                      go = ~t["leaf"][n]
+                      if not go.any():
+                          break
+                      x = X[ix, t["feat"][n]]
+                      n = np.where(go, np.where(np.where(np.isnan(x), t["miss"][n], x <= t["thr"][n]), t["left"][n], t["right"][n]), n)
+                  out += t["val"][n]
+              return 1 / (1 + np.exp(-out))
+
+
+          # ---------- live ----------
+          LIVE = os.environ.get("LIVE_OUT", "out_live")
+          LAST_DAY = os.environ.get("LIVE_LAST", "2027-01-14")
+          KS = range(2, 27)                                # pictures 07:40 to 15:40
+          GIVE_UP = 60                                     # minutes: after this a picture is written down as missing
+          HEAD = "picture_utc,place,files_there_utc,ready_utc,minutes,chance_rain_only,chance_merged,rain_now_mm_h,remark\n"
+          utc = lambda: dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+
+
+          def listed(prefix, base):
+              """name -> time when the server got the file"""
+              x = get(base + "/?list-type=2&max-keys=1000&prefix=" + prefix).text
+              return {a: dt.datetime.strptime(b[:19], "%Y-%m-%dT%H:%M:%S") for a, b in re.findall(r"<Key>([^<]+\.nc)</Key>\s*<LastModified>([^<]+)</LastModified>", x, re.S)}
+
+
+          class Day:
+              def __init__(self, d):
+                  self.d, self.Z, self.there, self.code = d, {}, {}, {}
+                  self.T = [dt.datetime(d.year, d.month, d.day) - dt.timedelta(hours=1) + dt.timedelta(minutes=20 * i) for i in range(31)]
+                  self.at = [(p, *(int(round(v)) for v in pixel(la, lo))) for p, la, lo in PLACES]
+
+              def names_(self):
+                  """how the files of the bands are called: from noon of the days before"""
+                  for back in (1, 2, 3):
+                      for a, _ in names(folder(dt.datetime(self.d.year, self.d.month, self.d.day, 3) - dt.timedelta(days=back))):
+                          q = re.search(r"OR_HFD-([\w-]+?)-M1C(\d\d)-T", a)
+                          if q:
+                              self.code[int(q[2])] = q[1]
+                      if all(b in self.code for b in BANDS):
+                          return
+                  raise OSError("no names of the bands")
+
+              def rain_list(self, t):
+                  """NOAA rain of the picture time t: name -> time when the server got it. One folder for each hour"""
+                  x = listed("Himawari-9/AHI-L2-FLDK-RainfallRate/%s/" % t.strftime("%Y/%m/%d/%H"), RAIN)
+                  return {a: v for a, v in x.items() if "_s" + t.strftime("%Y%m%d%H%M") in a}
+
+              def look(self, k):
+                  """are all files of picture k there? time of the last one, or None"""
+                  t, last = self.T[k], []
+                  for b in BANDS:
+                      f = {a: v for a, v in listed(folder(t) + "OR_HFD-%s-M1C%02d-T0" % (self.code[b], b), BASE).items() if re.search(r"-T(\d+)_", a)[1] in TILES}
+                      if len(f) < len(TILES):
+                          return None
+                      last += f.values()
+                  r = list(self.rain_list(t).values())
+                  return max(last + r) if r else None
+
+              def take(self, k):
+                  """load picture k and cut out the places"""
+                  t, Z = self.T[k], {}
+                  with ThreadPoolExecutor(5) as ex:
+                      Z = dict(zip(BANDS, ex.map(lambda b: picture(t, self.code[b], b), BANDS)))
+                  L = {}
+
+                  def put(name, z):
+                      z4 = np.nanmax(z.reshape(NR // 2, 2, NC // 2, 2).transpose(0, 2, 1, 3).reshape(NR // 2, NC // 2, 4), 2) if name == "rr" else z.reshape(NR // 2, 2, NC // 2, 2).mean((1, 3))
+                      a = small(z4, name, True)
+                      L[name] = np.array([cut(a, (r - R0) // 2, (c - C0) // 2, 16) for _, r, c in self.at])
+                  with np.errstate(all="ignore"):
+                      for b in (3, 5, 6, 13):
+                          put(str(b), Z[b][0])
+                      put("3s", Z[3][1])
+                      put("15", Z[13][0] - Z[15][0])
+                      put("rr", rain(sorted(self.rain_list(t))[-1]))
+                  self.Z[k] = L
+
+              def rows(self, k, z):
+                  """one line for each place"""
+                  out, ready = [], utc()
+                  ar = self.there.get(k)
+                  for p, (code, _, _) in enumerate(PLACES):
+                      q = numbers(self.d, k, p, lambda n, j: self.Z[j][n][p] if j in self.Z and n in self.Z[j] else NONE)
+                      a = "" if ar is None else ar.strftime("%H:%M:%S")
+                      head = "%s,%s,%s,%s,%.1f," % (self.T[k].strftime("%Y-%m-%d %H:%M"), code, a, ready.strftime("%H:%M:%S"), (ready - self.T[k]).total_seconds() / 60)
+                      if isinstance(q, str):
+                          out.append(head + ",,," + q)
+                          continue
+                      lack = [str(20 * j) for j in (1, 2) if k - j not in self.Z]
+                      out.append(head + "%.4f,%.4f,%.2f," % (chance(z, "R", q[0][12:13])[0], chance(z, "M", q[1][12:13])[0], q[2]) + ("without the picture %s minutes before" % " and ".join(lack) if lack else ""))
+                  return out
+
+
+          def save(msg):
+              """to GitHub: only our folder, on top of whatever is the newest state"""
+              if os.environ.get("LIVE_SAVE", "1") == "0":
+                  return
+              c = """set -e
+          git config user.name rain; git config user.email rain@users.noreply.github.com
+          git add %s
+          git diff --cached --quiet && exit 0
+          git commit -q -m "%s"
+          for i in 1 2 3 4 5 6; do git pull -q --rebase --autostash && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep $((RANDOM %% 15 + 3)); done
+          exit 1""" % (LIVE, msg)
+              try:
+                  r = subprocess.run(["bash", "-c", c], timeout=240, capture_output=True, text=True)
+                  print("saved" if r.returncode == 0 else "NOT saved: " + r.stderr[-300:], flush=True)
+              except subprocess.TimeoutExpired:
+                  print("NOT saved: too slow", flush=True)
+
+
+          def selftest(z):
+              """three pictures of a day that is saved already: are the live numbers exactly the saved ones?"""
+              f = sorted(glob.glob("out_day2/*/day_*.npz"))[-1]
+              s, d = np.load(f), dt.date.fromisoformat(f[-14:-4])
+              x = Day(d)
+              x.names_()
+              say2 = []
+              for k in (12, 13, 14):
+                  x.there[k] = x.look(k)
+                  x.take(k)
+                  i = [list(s["places"]).index(p) for p, _, _ in PLACES]
+                  bad = {n: int((x.Z[k][n] != s["c" + n][i, k]).sum()) for n in LAYER if n in x.Z[k]}
+                  say2.append("%s picture %s UTC: last file there after %s minutes, squares that differ from the saved day: %s" % (
+                      d, x.T[k].strftime("%H:%M"), "?" if x.there[k] is None else round((x.there[k] - x.T[k]).total_seconds() / 60, 1), bad))
+              rows = x.rows(14, z)
+              say2 += rows
+              n = sum(r.split(",")[5] != "" for r in rows)
+              say2.append("SELF-TEST OK, program %s, %d of %d places with a chance" % (z["version"], n, len(rows)) if n else "SELF-TEST NOT OK")
+              open(LIVE + "/selftest.txt", "w").write("\n".join(say2) + "\n")
+              print("\n".join(say2), flush=True)
+
+
+          def live(z):
+              now = utc() + dt.timedelta(hours=8)
+              d, hour = now.date(), now.hour + now.minute / 60
+              if str(d) > LAST_DAY:
+                  print("the test ended on", LAST_DAY)
+                  return
+              # first part of the day until 12:20, second part until 17:00
+              stop = dt.datetime(d.year, d.month, d.day, 4, 20) if hour < 11.5 else dt.datetime(d.year, d.month, d.day, 9, 0)
+              if hour < 5 or hour >= 16.8:
+                  print("no daylight pictures at this hour")
+                  return
+              fn = "%s/%s.csv" % (LIVE, d)
+              if not os.path.exists(fn):
+                  open(fn, "w").write(HEAD)
+              done = {r.split(",")[0] for r in open(fn).read().splitlines()[1:]}
+              x = Day(d)
+              while not all(b in x.code for b in BANDS):
+                  try:
+                      x.names_()
+                  except Exception as e:
+                      print("names:", str(e)[:100], flush=True)
+                      time.sleep(60)
+              since, tries = 0, collections.Counter()
+              while utc() < stop:
+                  for k in range(27):
+                      t, key = x.T[k], x.T[k].strftime("%Y-%m-%d %H:%M")
+                      age = (utc() - t).total_seconds() / 60
+                      if age < 9 or k in x.Z or tries[k] >= 200:
+                          continue
+                      # older than the two pictures before the next one that is still open: not needed any more
+                      if key in done and all(x.T[j].strftime("%Y-%m-%d %H:%M") in done for j in (k + 1, k + 2) if j in KS):
+                          continue
+                      if age > GIVE_UP + 45 and key not in done:
+                          if k in KS:
+                              open(fn, "a").write("%s,all,,%s,%.1f,,,,%s\n" % (key, utc().strftime("%H:%M:%S"), age, "files missing, or the run started too late"))
+                          done.add(key)
+                          since += 1
+                          continue
+                      tries[k] += 1
+                      try:
+                          x.there[k] = x.look(k)
+                          if x.there[k] is None:
+                              continue
+                          x.take(k)
+                      except Exception as e:
+                          print(key, str(e)[:120], flush=True)
+                  for k in KS:
+                      key = x.T[k].strftime("%Y-%m-%d %H:%M")
+                      if key in done or k not in x.Z:
+                          continue
+                      age = (utc() - x.T[k]).total_seconds() / 60
+                      # wait for the two pictures before it, but not longer than 30 minutes after this picture
+                      if age < 30 and any(k - j not in x.Z for j in (1, 2)):
+                          continue
+                      if age > GIVE_UP:
+                          rows = ["%s,all,%s,%s,%.1f,,,,came too late" % (key, x.there[k].strftime("%H:%M:%S"), utc().strftime("%H:%M:%S"), age)]
+                      else:
+                          rows = x.rows(k, z)
+                      open(fn, "a").write("\n".join(rows) + "\n")
+                      print(rows[0], "and %d more" % (len(rows) - 1), flush=True)
+                      done.add(key)
+                      since += 1
+                  if since >= 3 or (since and all(x.T[k].strftime("%Y-%m-%d %H:%M") in done for k in KS)):
+                      save("live %s" % d)
+                      since = 0
+                  if all(x.T[k].strftime("%Y-%m-%d %H:%M") in done for k in KS):
+                      break
+                  time.sleep(float(os.environ.get("LIVE_SLEEP", "30")))
+              if since:
+                  save("live %s" % d)
+
+
+          if __name__ == "__main__":
+              os.makedirs(LIVE, exist_ok=True)
+              if not os.path.exists("live_model.npz"):
+                  raise SystemExit("live_model.npz is missing on the main page of the project: Add file, Upload files")
+              MODEL = dict(np.load("live_model.npz"))
+              if os.environ.get("LIVE_TEST") == "1":
+                  try:
+                      selftest(MODEL)
+                  except BaseException:
+                      open(LIVE + "/selftest.txt", "w").write("SELF-TEST NOT OK\n" + traceback.format_exc())
+                      save("live self-test")
+                      raise
+                  save("live self-test")
+              live(MODEL)
+          LIVEEND
+          python3 -u -W ignore /tmp/live.py
