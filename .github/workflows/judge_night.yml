@@ -1,0 +1,330 @@
+# The neutral judge for the NIGHT: rain seen by microwave satellites (NASA IMERG), 17:00 to 08:00 in Palawan, Dec 2025 to Dec 2026. Starts by itself when this file is saved. 1 to 3 hours.
+# Uses the secrets NASA_USER and NASA_PASS that are here already. If a month is red or a report says "NOT ready": Actions, judge_night, Run workflow.
+name: judge_night
+on:
+  push:
+    paths: [".github/workflows/judge_night.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: judge_night
+jobs:
+  month:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        month: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-11", "2026-12"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: out_judge_night
+      - run: pip install h5py numpy requests
+      - name: run
+        timeout-minutes: 220
+        env:
+          JUDGE_MONTH: ${{ matrix.month }}
+          NASA_USER: ${{ secrets.NASA_USER }}
+          NASA_PASS: ${{ secrets.NASA_PASS }}
+        run: |
+          mkdir -p out_judge_night
+          cat > /tmp/judge.py <<'JUDGEEND'
+          # Two neutral judges for the satellite rain test: rain seen by MICROWAVE satellites over Palawan, here only the night, 17:00 to 08:00 Palawan time = 09:00 to 24:00 UTC
+          # 1. NOAA CMORPH V1.0 (8 km, every 30 minutes), open data on Amazon, no account
+          # 2. NASA IMERG V07 Late run (0.1 degree, every 30 minutes), free NASA Earthdata account in the GitHub secrets NASA_USER and NASA_PASS
+          # Result in out_judge_night, one file a month: imerg_2026-08.npz, rain in 0.1 mm/h, 65535 = no data. mwt = minute of the pass inside the half hour, 255 = no pass
+          # Started again, it goes on where it stopped.
+          import calendar, datetime as dt, io, os, re, threading, time, urllib.parse
+          from concurrent.futures import ThreadPoolExecutor
+          import h5py, numpy as np, requests
+
+          MONTH = os.environ.get("JUDGE_MONTH", "2025-08")
+          CM = os.environ.get("CMORPH_BASE", "https://noaa-cdr-precip-cmorph-pds.s3.amazonaws.com")
+          CMR = os.environ.get("CMR_BASE", "https://cmr.earthdata.nasa.gov")
+          URS = os.environ.get("URS_BASE", "https://urs.earthdata.nasa.gov")
+          USER, PASS = os.environ.get("NASA_USER", "").strip(), os.environ.get("NASA_PASS", "").strip()
+          PAUSE = float(os.environ.get("JUDGE_PAUSE", "5"))
+          STOP = float(os.environ.get("JUDGE_STOP", str(200 * 60)))
+          OUT, START = "out_judge_night", time.time()
+          LOW, HIGH, LEFT, RIGHT = 8.0, 12.6, 116.8, 120.8
+          # cells of the NASA grid: longitude from -179.95, latitude from -89.95, step 0.1
+          I0, I1, J0, J1 = 2968, 3007, 980, 1025
+          FIELDS = {"mw": "/Grid/Intermediate/MWprecipitation", "mwt": "/Grid/Intermediate/MWobservationTime", "all": "/Grid/precipitation"}
+          LOG, HIDE, S = [], [x for x in (USER, PASS) if x], requests.Session()
+          S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=20))
+
+
+          def clean(x):
+              x = str(x)
+              for h in HIDE:
+                  x = x.replace(h, "***").replace(urllib.parse.quote(h, safe=""), "***")
+              return re.sub(r"\s+", " ", x)
+
+
+          def say(x):
+              LOG.append("%5.1f min  %s" % ((time.time() - START) / 60, clean(x)))
+              print(LOG[-1], flush=True)
+              open("%s/report_%s.txt" % (OUT, MONTH), "w").write("\n".join(LOG) + "\n")
+
+
+          def late():
+              return time.time() - START > STOP
+
+
+          class Refused(Exception):
+              pass
+
+
+          def get(session, url, tries=4):
+              err = ""
+              for i in range(tries):
+                  try:
+                      r = session.get(url, timeout=120)
+                      if r.status_code == 200:
+                          return r
+                      err = "HTTP %d %s" % (r.status_code, re.sub(r"<[^>]*>", " ", r.text[:600])[:200])
+                      if r.status_code in (400, 401, 403, 404):
+                          raise Refused(err)
+                  except Refused:
+                      raise
+                  except Exception as e:
+                      err = "%s %s" % (type(e).__name__, str(e)[:150])
+                  time.sleep(PAUSE * (1 + 3 * i))
+              raise RuntimeError(err)
+
+
+          def days():
+              y, m = map(int, MONTH.split("-"))
+              last = dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=2)
+              return [d for d in (dt.date(y, m, i + 1) for i in range(calendar.monthrange(y, m)[1])) if d <= last]
+
+
+          def find(h, name):
+              """the table with this name, with or without groups in front of it"""
+              c = []
+              h.visititems(lambda n, o: c.append(n) if isinstance(o, h5py.Dataset) and re.search(r"(^|[/_])%s$" % name, n) else None)
+              if not c:
+                  raise KeyError("no table " + name)
+              return h[sorted(c, key=len)[0]]
+
+
+          def tenth(v):
+              """mm/h to 0.1 mm/h, no data = 65535"""
+              v = np.asarray(v, "f8")
+              bad = ~np.isfinite(v) | (v < 0)
+              return np.where(bad, 65535, np.minimum(np.round(np.where(bad, 0, v) * 10), 60000)).astype("u2")
+
+
+          def load(kind):
+              f = "%s/%s_%s.npz" % (OUT, kind, MONTH)
+              if not os.path.exists(f):
+                  return {}, None, None
+              z = np.load(f)
+              names = [n for n in z.files if n not in ("time", "lat", "lon")]
+              return {str(t): {n: z[n][i] for n in names} for i, t in enumerate(z["time"])}, z["lat"], z["lon"]
+
+
+          def save(kind, have, lat, lon):
+              if not have:
+                  return
+              f, t = "%s/%s_%s.npz" % (OUT, kind, MONTH), sorted(have)
+              np.savez_compressed(f + ".new.npz", time=np.array(t), lat=lat, lon=lon, **{n: np.stack([have[q][n] for q in t]) for n in have[t[0]]})
+              os.replace(f + ".new.npz", f)
+
+
+          def cmorph():
+              """every hour one file with two half hours. True = everything that is on the server is here"""
+              have, lat, lon = load("cmorph")
+              todo = []
+              for d in days():
+                  if all("%sT%02d:30" % (d, h) in have for h in range(9)):
+                      continue
+                  x = get(S, CM + "/?list-type=2&max-keys=100&prefix=" + d.strftime("data/30min/8km/%Y/%m/%d/")).text
+                  for k in re.findall(r"<Key>([^<]+)</Key>", x):
+                      m = re.search(r"_(\d{10})\.nc$", k)
+                      if m and int(m[1][8:]) < 9 and "%sT%s:30" % (d, m[1][8:]) not in have:
+                          todo.append(("%sT%s" % (d, m[1][8:]), k))
+              grid = {}
+
+              def one(q):
+                  t, k = q
+                  if late():
+                      return t, None
+                  try:
+                      with h5py.File(io.BytesIO(get(S, CM + "/" + k).content), "r") as h:
+                          la, lo, v = np.asarray(find(h, "lat")[:], "f8"), np.asarray(find(h, "lon")[:], "f8"), find(h, "cmorph")
+                          la, lo = la.mean(1) if la.ndim == 2 else la, lo.mean(1) if lo.ndim == 2 else lo
+                          lo = np.where(lo > 180, lo - 360, lo)
+                          a, b = np.where((la >= LOW) & (la <= HIGH))[0], np.where((lo >= LEFT) & (lo <= RIGHT))[0]
+                          if v.shape[0] != 2 or v.shape[1:] != (len(la), len(lo)) or not len(a) or not len(b):
+                              raise ValueError("other shape %s" % (v.shape,))
+                          x = v[:, a[0]:a[-1] + 1, b[0]:b[-1] + 1].astype("f8")
+                          for n in ("_FillValue", "missing_value"):
+                              if n in v.attrs:
+                                  x[x == float(np.ravel(v.attrs[n])[0])] = np.nan
+                          x = x * float(np.ravel(v.attrs.get("scale_factor", 1))[0]) + float(np.ravel(v.attrs.get("add_offset", 0))[0])
+                          grid["lat"], grid["lon"] = la[a[0]:a[-1] + 1], lo[b[0]:b[-1] + 1]
+                          return t, tenth(x)
+                  except Exception as e:
+                      return t, "%s %s" % (type(e).__name__, str(e)[:200])
+
+              bad = []
+              with ThreadPoolExecutor(12) as ex:
+                  for t, x in ex.map(one, todo):
+                      if isinstance(x, np.ndarray):
+                          have[t + ":00"], have[t + ":30"] = {"rain": x[0]}, {"rain": x[1]}
+                      else:
+                          bad.append("%s %s" % (t, x or "no time left"))
+              if grid:
+                  lat, lon = grid["lat"], grid["lon"]
+              save("cmorph", have, lat, lon)
+              say("CMORPH: %d of %d half hours, %d files failed%s" % (len(have), len(days()) * 18, len(bad), ", first: " + bad[0] if bad else ""))
+              if have:
+                  v = np.stack([x["rain"] for x in have.values()])
+                  say("CMORPH: box %s, no data %.1f %%, 1 mm/h or more in %.1f %% of the cells, most %.1f mm/h" % (v.shape[1:], 100 * (v == 65535).mean(), 100 * ((v >= 10) & (v < 65535)).mean(), v[v < 65535].max(initial=0) / 10))
+              return not bad
+
+
+          def login():
+              r = requests.post(URS + "/api/users/find_or_create_token", auth=(USER, PASS), timeout=60)
+              if r.status_code in (401, 403):
+                  raise Refused("NASA login refused (HTTP %d): look at NASA_USER (the user name, not the email) and NASA_PASS" % r.status_code)
+              if r.status_code != 200:
+                  raise RuntimeError("NASA login: HTTP %d" % r.status_code)
+              token = r.json()["access_token"]
+              HIDE.append(token)
+              s = requests.Session()
+              s.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=20))
+              s.headers.update({"Authorization": "Bearer " + token, "User-Agent": "palawan-rain test"})
+              return s
+
+
+          def granules():
+              """time -> (address for a cut-out, address of the whole file). No account needed for this list"""
+              d, out = days(), {}
+              after = None
+              while True:
+                  q = {"short_name": "GPM_3IMERGHHL", "version": "07", "temporal": "%sT00:00:00Z,%sT23:59:59Z" % (d[0], d[-1]), "page_size": 2000, "sort_key": "start_date"}
+                  r = requests.get(CMR + "/search/granules.json", params=q, headers={"CMR-Search-After": after} if after else {}, timeout=120)
+                  r.raise_for_status()
+                  e = r.json()["feed"]["entry"]
+                  for g in e:
+                      t = g["time_start"][:16]
+                      if t[:7] != MONTH or int(t[11:13]) < 9:
+                          continue
+                      li = [x["href"] for x in g["links"] if not x.get("inherited")]
+                      cut = next((x for x in li if "opendap" in x), None)
+                      whole = next((x for x in li if x.startswith("http") and x.endswith(".HDF5") and "opendap" not in x), None)
+                      out[t] = (cut, whole)
+                  after = r.headers.get("CMR-Search-After")
+                  if not e or not after:
+                      return out
+
+
+          HOW = {"best": None}
+          LOCK = threading.Lock()
+
+
+          def imerg_one(s, cut, whole):
+              """the three tables of the box, small cut-out first, the whole file (8 MB) when the cut-out does not work"""
+              ce = ";".join("%s[0:1:0][%d:1:%d][%d:1:%d]" % (p, I0, I1, J0, J1) for p in FIELDS.values()) + ";/Grid/lat[%d:1:%d];/Grid/lon[%d:1:%d]" % (J0, J1, I0, I1)
+              ways = {}
+              if cut:
+                  ways["cut"] = cut + ".dap.nc4?dap4.ce=" + urllib.parse.quote(ce, safe="")
+                  ways["cut2"] = cut.replace("%3A", "%253A") + ".dap.nc4?dap4.ce=" + urllib.parse.quote(ce, safe="")
+              if whole:
+                  ways["whole"] = whole
+              order = sorted(ways, key=lambda w: w != HOW["best"])
+              errors = []
+              for w in order:
+                  try:
+                      with h5py.File(io.BytesIO(get(s, ways[w], 3).content), "r") as h:
+                          la, lo = np.asarray(find(h, "lat")[:], "f8"), np.asarray(find(h, "lon")[:], "f8")
+                          a, b = (slice(J0, J1 + 1), slice(I0, I1 + 1)) if len(la) == 1800 else (slice(None), slice(None))
+                          la, lo = la[a], lo[b]
+                          if abs(la[0] - (-89.95 + .1 * J0)) > .02 or abs(lo[0] - (-179.95 + .1 * I0)) > .02 or len(la) != J1 - J0 + 1 or len(lo) != I1 - I0 + 1:
+                              raise ValueError("wrong place on the map: %.2f %.2f" % (la[0], lo[0]))
+                          x = {n: np.asarray(find(h, p.split("/")[-1])[0, b, a], "f8").T for n, p in FIELDS.items()}
+                      with LOCK:
+                          HOW["best"] = w
+                      m = x["mwt"]
+                      return {"mw": tenth(x["mw"]), "mwt": np.where((m >= 0) & (m < 60), m, 255).astype("u1"), "all": tenth(x["all"])}, la, lo
+                  except Exception as e:
+                      errors.append("%s: %s %s" % (w, type(e).__name__, str(e)[:160]))
+              raise RuntimeError(" | ".join(errors))
+
+
+          def imerg():
+              if not USER or not PASS:
+                  say("NASA: no account in the GitHub secrets NASA_USER and NASA_PASS, left out")
+                  return True
+              have, lat, lon = load("imerg")
+              g = granules()
+              todo = [t for t in sorted(g) if t not in have]
+              say("NASA: %d half hours on the list, %d still to load" % (len(g), len(todo)))
+              if not todo:
+                  return True
+              s, bad = login(), []
+              say("NASA: login OK")
+
+              def one(t):
+                  if late():
+                      return t, "no time left"
+                  if len(bad) >= 12 and HOW["best"] is None:
+                      return t, "stopped, nothing works"
+                  try:
+                      return t, imerg_one(s, *g[t])
+                  except Exception as e:
+                      bad.append(t)
+                      return t, str(e)[:600]
+
+              failed = []
+              with ThreadPoolExecutor(6) as ex:
+                  for i, (t, x) in enumerate(ex.map(one, todo)):
+                      if isinstance(x, tuple):
+                          have[t], lat, lon = x
+                      else:
+                          failed.append("%s %s" % (t, x))
+                      if i % 120 == 119:
+                          save("imerg", have, lat, lon)
+              save("imerg", have, lat, lon)
+              say("NASA: %d of %d half hours, way: %s, %d failed%s" % (len(have), len(g), HOW["best"], len(failed), ", first: " + failed[0] if failed else ""))
+              if failed and HOW["best"] is None and re.search("40[13]", failed[0]):
+                  say("NASA: if it says 401 or 403: open urs.earthdata.nasa.gov, Applications, Authorized Apps, Approve more applications, NASA GESDISC DATA ARCHIVE")
+              if have:
+                  v = np.stack([x["mw"] for x in have.values()])
+                  say("NASA: a satellite passed over %.0f %% of the cells and half hours, 1 mm/h or more in %.1f %% of these, most %.1f mm/h" % (100 * (v < 65535).mean(), 100 * (v[v < 65535] >= 10).mean() if (v < 65535).any() else 0, v[v < 65535].max(initial=0) / 10))
+              return not failed
+
+
+          def main():
+              os.makedirs(OUT, exist_ok=True)
+              say("month " + MONTH)
+              ok = True
+              for f in (imerg,):
+                  try:
+                      ok = f() and ok
+                  except Exception as e:
+                      ok = False
+                      say("%s: FAILED, %s %s" % (f.__name__, type(e).__name__, str(e)[:300]))
+              say("ready" if ok else "NOT ready: Run workflow again, it goes on where it stopped")
+
+
+          main()
+          JUDGEEND
+          python3 -W ignore /tmp/judge.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          mkdir -p out_judge_night
+          rm -f out_judge_night/*.new.npz
+          [ -n "$(ls -A out_judge_night 2>/dev/null)" ] || echo "stopped before the first line" > "out_judge_night/report_${{ matrix.month }}.txt"
+          git add out_judge_night
+          git diff --cached --quiet && exit 0
+          git commit -m "judge night ${{ matrix.month }}"
+          for i in $(seq 1 15); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
