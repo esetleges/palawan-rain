@@ -1,0 +1,6 @@
+  0.0 min  month 2026-09
+  0.0 min  NASA: 900 half hours on the list, 900 still to load
+  0.0 min  NASA: login OK
+  2.1 min  NASA: 900 of 900 half hours, way: cut, 0 failed
+  2.1 min  NASA: a satellite passed over 20 % of the cells and half hours, 1 mm/h or more in 5.5 % of these, most 40.5 mm/h
+  2.1 min  ready
