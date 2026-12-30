@@ -1,0 +1,6 @@
+MFWAM: percent of the hours with a value, day 0 to 7: 100 100 100 100 100 100 100 100
+ECMWF9: percent of the hours with a value, day 0 to 7: 100 100 100 100 100 100 100 100
+ECMWF25: percent of the hours with a value, day 0 to 7: 100 100 100 100 100 100 100 100
+GFS16: percent of the hours with a value, day 0 to 7: 100 100 100 100 100 100 100 100
+GWAM: percent of the hours with a value, day 0 to 7: 100 100 100 100 100 100 99 0
+ready
