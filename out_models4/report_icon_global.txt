@@ -1,0 +1,38 @@
+d1 temperature_2m: 24 of 24 hours
+d1 wind_speed_10m: 24 of 24 hours
+d1 wind_gusts_10m: 24 of 24 hours
+d1 cloud_cover: 24 of 24 hours
+d1 cloud_cover_low: empty, left out
+d1 cloud_cover_mid: empty, left out
+d1 cloud_cover_high: empty, left out
+d3 temperature_2m: 24 of 24 hours
+d3 wind_speed_10m: 24 of 24 hours
+d3 wind_gusts_10m: 24 of 24 hours
+d3 cloud_cover: 24 of 24 hours
+d3 cloud_cover_low: empty, left out
+d3 cloud_cover_mid: empty, left out
+d3 cloud_cover_high: empty, left out
+d0 temperature_2m: 24 of 24 hours
+d0 wind_speed_10m: 24 of 24 hours
+d0 wind_gusts_10m: 24 of 24 hours
+d0 cloud_cover: 24 of 24 hours
+d0 cloud_cover_low: 24 of 24 hours
+d0 cloud_cover_mid: 24 of 24 hours
+d0 cloud_cover_high: 24 of 24 hours
+d0_cloud_cover: 100.0 % of the hours have data, from 0 to 100
+d0_cloud_cover_high: 100.0 % of the hours have data, from 0 to 100
+d0_cloud_cover_low: 100.0 % of the hours have data, from 0 to 100
+d0_cloud_cover_mid: 100.0 % of the hours have data, from 0 to 100
+d0_temperature_2m: 100.0 % of the hours have data, from 187 to 367
+d0_wind_gusts_10m: 100.0 % of the hours have data, from 7 to 972
+d0_wind_speed_10m: 100.0 % of the hours have data, from 0 to 357
+d1_cloud_cover: 99.1 % of the hours have data, from 0 to 100
+d1_temperature_2m: 99.1 % of the hours have data, from 189 to 364
+d1_wind_gusts_10m: 100.0 % of the hours have data, from 4 to 958
+d1_wind_speed_10m: 100.0 % of the hours have data, from 0 to 354
+d3_cloud_cover: 100.0 % of the hours have data, from 0 to 100
+d3_temperature_2m: 99.1 % of the hours have data, from 189 to 367
+d3_wind_gusts_10m: 100.0 % of the hours have data, from 7 to 979
+d3_wind_speed_10m: 100.0 % of the hours have data, from 0 to 367
+places in this order: p01 p02 p03 p07 p08 p09 p11 p12 p14 p16 p17 p19, first hour 2025-12-26 00:00 UTC, 8832 hours
+ready
