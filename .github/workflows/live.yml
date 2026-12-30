@@ -6,11 +6,10 @@ on:
     paths: [".github/workflows/live.yml"]
   workflow_dispatch:
   schedule:
-    # 06:37 and 11:41 in Palawan, 07:17 and 12:47 = second try, when GitHub forgets one
-    - cron: "37 22 * * *"
-    - cron: "17 23 * * *"
-    - cron: "41 3 * * *"
-    - cron: "47 4 * * *"
+    # GitHub starts often hours late or forgets a start. So it is asked every 30 minutes, 06:07 to 15:37 in Palawan.
+    # Only one run works, one waits and takes over, the others are cancelled (grey, that is normal)
+    - cron: "7,37 22,23 * * *"
+    - cron: "7,37 0-7 * * *"
 permissions:
   contents: write
 concurrency: live
