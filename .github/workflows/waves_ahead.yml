@@ -1,0 +1,122 @@
+# Old wave forecasts 1 to 7 days ahead, sea around Palawan, one year (Open-Meteo). Starts by itself when this file is saved. About 15 to 30 minutes.
+# If the report says "NOT ready": Actions, waves_ahead, Run workflow. It goes on where it stopped.
+name: waves_ahead
+on:
+  push:
+    paths: [".github/workflows/waves_ahead.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: waves_ahead
+jobs:
+  waves_ahead:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: out_waves_ahead
+      - name: old forecasts
+        run: |
+          pip install --quiet numpy
+          cat > /tmp/ahead.py <<'AHEADEND'
+          # Old wave forecasts, 1 to 7 days ahead, of 5 wave models at 32 points in the open sea around Palawan, one year. Source: Open-Meteo marine (free, CC BY 4.0).
+          # Result in out_waves_ahead: one file for each model, wave height in cm, [day ahead 0 to 7][point][hour], first hour 2025-12-29 00:00 UTC, -1 = no value.
+          # Started again, it goes on where it stopped.
+          import datetime as dt, json, os, time, urllib.error, urllib.parse, urllib.request
+          import numpy as np
+
+          SEA = os.environ.get("SEA_URL", "https://marine-api.open-meteo.com/v1/marine")
+          OUT = os.environ.get("AHEAD_OUT", "out_waves_ahead")
+          PAUSE = float(os.environ.get("AHEAD_PAUSE", "9"))
+          MAX_MIN = float(os.environ.get("AHEAD_MIN", "150"))
+          FIRST, LAST = dt.date(2025, 12, 29), dt.date(2026, 12, 28)
+          MODELS = {"MFWAM": "meteofrance_wave", "ECMWF9": "ecmwf_wam", "ECMWF25": "ecmwf_wam025", "GFS16": "ncep_gfswave016", "GWAM": "gwam"}
+          POINTS = [(12.25, 118.75), (12.25, 119.5), (11.5, 117.5), (11.5, 118.5), (10.75, 117.25), (10.75, 118.25), (10.0, 116.75), (10.0, 117.75), (9.25, 116.25), (9.25, 117.0), (8.5, 116.5), (7.75, 116.25),
+                    (11.65, 119.75), (11.5, 120.6), (11.5, 121.4), (11.0, 120.25), (10.9, 120.6), (10.6, 121.3), (10.5, 120.25), (10.25, 120.75), (10.0, 119.5), (9.75, 121.0),
+                    (9.5, 119.25), (9.5, 120.0), (9.0, 118.75), (9.0, 119.5), (8.75, 120.25), (8.5, 118.25), (8.5, 119.0), (8.0, 118.0), (8.0, 119.0), (7.75, 117.5)]
+          VARS = ["wave_height"] + ["wave_height_previous_day%d" % i for i in range(1, 8)]
+          HOURS = ((LAST - FIRST).days + 1) * 24
+          START, LOG = time.time(), []
+
+
+          def say(x):
+              LOG.append(x)
+              print(x, flush=True)
+              open(OUT + "/report.txt", "w").write("\n".join(LOG) + "\n")
+
+
+          def get(q):
+              err = ""
+              for i in range(5):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(SEA + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "palawan-rain test"}), timeout=180) as r:
+                          return json.loads(r.read())
+                  except urllib.error.HTTPError as e:
+                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:150])
+                      if e.code == 400:
+                          break
+                      time.sleep(PAUSE * 7 if e.code == 429 else PAUSE * (i + 1))
+                  except Exception as e:
+                      err = str(e)[:150]
+                      time.sleep(PAUSE * (i + 1))
+              raise RuntimeError(err)
+
+
+          def main():
+              os.makedirs(OUT, exist_ok=True)
+              left = 0
+              for name, model in MODELS.items():
+                  fn = "%s/%s.npz" % (OUT, name)
+                  D, at, done = np.full((8, len(POINTS), HOURS), -1, "i2"), np.full((len(POINTS), 2), np.nan), []
+                  if os.path.exists(fn):
+                      z = np.load(fn)
+                      D, at, done = z["cm"], z["at"], list(z["done"])
+                  a = FIRST
+                  while a <= LAST:
+                      b = min(a + dt.timedelta(days=27), LAST)
+                      key = str(a)
+                      if key not in done:
+                          if (time.time() - START) / 60 > MAX_MIN:
+                              left += 1
+                              a = b + dt.timedelta(days=1)
+                              continue
+                          try:
+                              r = get({"latitude": ",".join(str(p[0]) for p in POINTS), "longitude": ",".join(str(p[1]) for p in POINTS), "hourly": ",".join(VARS),
+                                       "models": model, "start_date": a, "end_date": b, "timezone": "GMT"})
+                              if len(r) != len(POINTS):
+                                  raise RuntimeError("%d places in the answer" % len(r))
+                              h0 = (a - FIRST).days * 24
+                              for i, x in enumerate(r):
+                                  at[i] = x["latitude"], x["longitude"]
+                                  if x["hourly"]["time"][0] != "%sT00:00" % a:
+                                      raise RuntimeError("wrong first hour " + x["hourly"]["time"][0])
+                                  for v, n in enumerate(VARS):
+                                      c = np.array([np.nan if q is None else q for q in x["hourly"][n]], float)
+                                      D[v, i, h0:h0 + len(c)] = np.where(np.isfinite(c), np.round(np.nan_to_num(c) * 100), -1)
+                              done.append(key)
+                              np.savez_compressed(fn + ".new.npz", cm=D, at=at, done=np.array(done), points=np.array(POINTS))
+                              os.replace(fn + ".new.npz", fn)
+                          except Exception as e:
+                              left += 1
+                              say("%s %s: FAILED, %s" % (name, a, str(e)[:200]))
+                          time.sleep(PAUSE)
+                      a = b + dt.timedelta(days=1)
+                  say("%s: percent of the hours with a value, day 0 to 7: %s" % (name, " ".join("%.0f" % (100 * (D[v] >= 0).mean()) for v in range(8))))
+              say("ready" if not left else "NOT ready, %d parts open: Actions, waves_ahead, Run workflow. It goes on where it stopped" % left)
+
+
+          main()
+          AHEADEND
+          python3 -u /tmp/ahead.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          rm -f out_waves_ahead/*.new.npz
+          git add out_waves_ahead
+          git diff --cached --quiet && exit 0
+          git commit -m "old wave forecasts"
+          for i in $(seq 1 12); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
