@@ -1,0 +1,4 @@
+  0.0 min  month 2026-06
+  0.0 min  NASA: 900 half hours on the list, 900 still to load
+  1.0 min  imerg: FAILED, ConnectionError HTTPSConnectionPool(host='urs.earthdata.nasa.gov', port=443): Max retries exceeded with url: /api/users/find_or_create_token (Caused by NewConnectionError("HTTPSConnection(host='urs.earthdata.nasa.gov', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable"))
+  1.0 min  NOT ready: Run workflow again, it goes on where it stopped
