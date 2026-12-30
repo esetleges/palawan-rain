@@ -1,0 +1,159 @@
+# Clouds, gusts, wind and temperature of 4 weather models at 12 places, one year. For three tests: warmth by clouds, gusts, clouds for the sunset photos.
+# Starts by itself when this file is saved, about 10 to 15 minutes. If a run is not ready: Actions, models4, Run workflow. It goes on where it stopped.
+name: models4
+on:
+  push:
+    paths: [".github/workflows/models4.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: models4
+jobs:
+  models4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        model: [ecmwf_ifs, gfs_global, icon_global, ecmwf_aifs025_single]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: |
+            out_models4
+      - run: pip install --quiet numpy
+      - name: run
+        timeout-minutes: 90
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          cat > /tmp/models4.py <<'MODELS4END'
+          # What did the weather models say? Clouds (all, low, middle, high), gusts, wind, temperature, every hour of one year. One weather model per run.
+          # Data: Open-Meteo.com (CC BY 4.0). d1, d3 = forecast made 1 and 3 days before, d0 = the newest forecast for that hour
+          # Result: out_models4/MODEL.npz, whole numbers (temperature, wind, gusts x 10), -9999 = no data, UTC. Goes on where it stopped.
+          import datetime as dt, json, os, time, urllib.error, urllib.parse, urllib.request
+          import numpy as np
+
+          PREV = os.environ.get("M4_PREV", "https://previous-runs-api.open-meteo.com/v1/forecast")
+          HIST = os.environ.get("M4_HIST", "https://historical-forecast-api.open-meteo.com/v1/forecast")
+          PAUSE = float(os.environ.get("M4_PAUSE", "6"))
+          STOP = time.time() + 60 * float(os.environ.get("M4_MINUTES", "80"))
+          M = os.environ["MODEL"]
+          PLACES = {"p01": (12.0, 120.2), "p02": (11.2, 119.42), "p03": (11.18, 119.4), "p07": (10.19, 118.9), "p08": (10.02, 118.81), "p09": (9.99, 118.97),
+                    "p11": (9.74, 118.76), "p12": (9.72, 118.46), "p14": (9.28, 118.43), "p16": (8.97, 118.0), "p17": (8.79, 117.84), "p19": (8.57, 117.42)}
+          VARS = {"temperature_2m": 10, "wind_speed_10m": 10, "wind_gusts_10m": 10, "cloud_cover": 1, "cloud_cover_low": 1, "cloud_cover_mid": 1, "cloud_cover_high": 1}
+          A, B, DAYS = dt.date(2025, 12, 26), dt.date(2026, 12, 28), 30
+          HOURS = ((B - A).days + 1) * 24
+          OUT = "out_models4"
+          FILE = "%s/%s.npz" % (OUT, M)
+          LOG = []
+
+
+          def say(x):
+              LOG.append(x)
+              print(x, flush=True)
+              open("%s/report_%s.txt" % (OUT, M), "w").write("\n".join(LOG) + "\n")
+
+
+          class No(Exception):
+              pass
+
+
+          def ask(url, names, x, y, places):
+              p = {"latitude": ",".join(str(v[0]) for v in places.values()), "longitude": ",".join(str(v[1]) for v in places.values()), "hourly": ",".join(names),
+                   "models": M, "timezone": "UTC", "start_date": x, "end_date": y}
+              err = ""
+              for i in range(6):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(url + "?" + urllib.parse.urlencode(p), headers={"User-Agent": "palawan-rain test"}), timeout=60) as r:
+                          z = json.loads(r.read())
+                      z = z if isinstance(z, list) else [z]
+                      n = ((dt.date.fromisoformat(y) - dt.date.fromisoformat(x)).days + 1) * 24
+                      if len(z) != len(places) or any(q["hourly"]["time"][0] != x + "T00:00" or len(q["hourly"]["time"]) != n for q in z):
+                          raise RuntimeError("wrong number of places or hours")
+                      return [q["hourly"] for q in z]
+                  except urllib.error.HTTPError as e:
+                      err = "HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:160])
+                      if e.code == 400:
+                          raise No(err)
+                  except Exception as e:
+                      err = str(e)
+                  if time.time() > STOP:
+                      break
+                  time.sleep(PAUSE * (3 + 6 * i))
+              raise RuntimeError(err)
+
+
+          def main():
+              os.makedirs(OUT, exist_ok=True)
+              D, done = {}, []
+              if os.path.exists(FILE):
+                  z = np.load(FILE)
+                  D = {k: z[k] for k in z.files if k != "done"}
+                  done = [str(v) for v in z["done"]]
+              # which names does the server know? One day, one place, one name after the other
+              one, d = {"p03": PLACES["p03"]}, "2026-06-10"
+              jobs = {"d1": (PREV, "_previous_day1"), "d3": (PREV, "_previous_day3"), "d0": (HIST, "")}
+              use = {}
+              for j, (url, end) in jobs.items():
+                  for v in VARS:
+                      try:
+                          r = ask(url, [v + end], d, d, one)[0]
+                          n = sum(q is not None for q in (r.get(v + end) or []))
+                          if n:
+                              use.setdefault(j, []).append(v)
+                          say("%s %s: %s" % (j, v, "%d of 24 hours" % n if n else "empty, left out"))
+                      except No as e:
+                          say("%s %s: not known, left out (%s)" % (j, v, str(e)[:90]))
+                      time.sleep(PAUSE / 4)
+              left = 0
+              a = A
+              while a <= B:
+                  b = min(B, a + dt.timedelta(days=DAYS - 1))
+                  at = (a - A).days * 24
+                  for j, names in use.items():
+                      tag = "%s %s" % (j, a)
+                      if tag in done:
+                          continue
+                      if time.time() > STOP:
+                          left += 1
+                          continue
+                      url, end = jobs[j]
+                      try:
+                          r = ask(url, [v + end for v in names], str(a), str(b), PLACES)
+                          for v in names:
+                              k = "%s_%s" % (j, v)
+                              if k not in D:
+                                  D[k] = np.full((len(PLACES), HOURS), -9999, "i2")
+                              for i, h in enumerate(r):
+                                  w = h.get(v + end) or []
+                                  D[k][i, at:at + len(w)] = [-9999 if q is None else round(q * VARS[v]) for q in w]
+                          done.append(tag)
+                          np.savez_compressed(FILE + ".new.npz", done=np.array(done), **D)
+                          os.replace(FILE + ".new.npz", FILE)
+                      except Exception as e:
+                          left += 1
+                          say("%s: FAILED, %s" % (tag, str(e)[:200]))
+                      time.sleep(PAUSE)
+                  a = b + dt.timedelta(days=1)
+              for k in sorted(D):
+                  say("%s: %.1f %% of the hours have data, from %s to %s" % (k, 100 * (D[k] > -9999).mean(), D[k][D[k] > -9999].min(initial=9999), D[k].max()))
+              say("places in this order: %s, first hour %s 00:00 UTC, %d hours" % (" ".join(PLACES), A, HOURS))
+              say("ready" if not left else "NOT ready, %d parts open: Run workflow again, it goes on where it stopped" % left)
+
+
+          main()
+          MODELS4END
+          python3 -W ignore /tmp/models4.py
+      - name: save
+        if: always()
+        run: |
+          git config user.name "rain" && git config user.email "rain@users.noreply.github.com"
+          rm -f out_models4/*.new.npz
+          git add out_models4
+          git diff --cached --quiet && exit 0
+          git commit -m "clouds and gusts of ${{ matrix.model }}"
+          for i in $(seq 1 12); do git pull --rebase --autostash && git push && exit 0; sleep $((RANDOM % 20 + 5)); done
+          exit 1
