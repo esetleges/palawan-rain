@@ -1,0 +1,304 @@
+# Rain clouds for the live map: every 10 minutes one small picture of the satellite rain around Palawan.
+# TEST for one day: 4 parts one after the other, about 23 hours, then it stops. The result is in the branch "layer".
+# It does not touch the live test (live.yml) and saves nothing in "main".
+name: layer
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/layer.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+# a new start replaces the old one
+concurrency:
+  group: layer
+  cancel-in-progress: true
+jobs:
+  layer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - run: pip install --quiet h5py numpy requests pillow
+      - name: rain clouds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/layer.py <<'LAYEREND'
+          # Rain clouds: a small picture of the satellite rain around Palawan, every 10 minutes, for the live map of Dual Winds.
+          # Data: NOAA Open Data Dissemination, bucket noaa-enterprise-rainrate-pds (Himawari-9). Probable rain, no measurement.
+          # Result: branch "layer" with ONE commit only: layer/list.json, layer/r_*.png (last 3 hours), layer/log.csv (how old each picture was).
+          # PNG: 8 bit gray, Web Mercator, first row = north. 0 = no rain seen, 1 = 0.5, 2 = 2.5, 3 = 7.5, 4 = 15 mm/h and more. 3 and 4 from the mean of 11 km.
+          import datetime as dt, io, json, math, os, re, shutil, subprocess, sys, time, traceback
+          from concurrent.futures import ThreadPoolExecutor
+          import h5py, numpy as np, requests
+          from PIL import Image
+
+          RAIN = os.environ.get("RAIN_BASE", "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com")
+          REPO = os.environ["GITHUB_REPOSITORY"]
+          REMOTE = os.environ.get("LAYER_REMOTE") or "https://x-access-token:%s@github.com/%s.git" % (os.environ["GH_TOKEN"], REPO)
+          RAW = os.environ.get("LAYER_RAW", "https://raw.githubusercontent.com/%s/layer/layer/" % REPO)
+          MAX_S = float(os.environ.get("LAYER_MAX_S", 340 * 60))
+          PAUSE = float(os.environ.get("LAYER_PAUSE", 20))
+          BOX = [112.5, 4, 126, 16]                               # west, south, east, north
+          KEEP, SHOW = 24, 19                                     # pictures in the folder (4 hours), pictures in the list (3 hours)
+          DIR = "/tmp/pub"
+          F = 20466275 / 65536
+          T0 = time.time()
+          S = requests.Session()
+          utc = lambda: dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+          unix = lambda t: int(t.replace(tzinfo=dt.timezone.utc).timestamp())
+          name = lambda t: t.strftime("r_%Y%m%d_%H%M.png")
+          HEAD = "picture_utc,file_there_utc,online_utc,seen_on_page_utc,minutes_file,minutes_online,minutes_page,rain_squares,remark"
+
+
+          def say(*a):
+              print(utc().strftime("%H:%M:%S"), *a, flush=True)
+
+
+          def get(url, tries=4, **k):
+              err = ""
+              for i in range(tries):
+                  try:
+                      r = S.get(url, timeout=90, **k)
+                      if r.status_code == 200:
+                          return r
+                      err = "HTTP %d" % r.status_code
+                      if r.status_code in (403, 404):
+                          break
+                  except requests.RequestException as e:
+                      err = str(e)[:120]
+                  time.sleep(1 + 3 * i)
+              raise OSError(err)
+
+
+          def listed(t):
+              """picture time -> (name, time when NOAA had the file), one folder for each hour, the newest version wins"""
+              x = get(RAIN + "/?list-type=2&max-keys=1000&prefix=Himawari-9/AHI-L2-FLDK-RainfallRate/" + t.strftime("%Y/%m/%d/%H/")).text
+              out = {}
+              for a, b in sorted(re.findall(r"<Key>([^<]+\.nc)</Key>\s*<LastModified>([^<]+)</LastModified>", x, re.S)):
+                  m = re.search(r"_s(\d{12})", a)
+                  if m:
+                      out[dt.datetime.strptime(m[1], "%Y%m%d%H%M")] = (a, dt.datetime.strptime(b[:19], "%Y-%m-%dT%H:%M:%S"))
+              return out
+
+
+          def pixel(lat, lon):
+              """row and column (from 0) in the full disk of 5500 x 5500, for whole tables"""
+              la, lo = np.radians(lat), np.radians(lon - 140.7)
+              c = np.arctan(0.993305616 * np.tan(la))
+              r = 6356.7523 / np.sqrt(1 - 0.00669438444 * np.cos(c) ** 2)
+              r1 = 42164 - r * np.cos(c) * np.cos(lo)
+              r2, r3 = -r * np.cos(c) * np.sin(lo), r * np.sin(c)
+              rn = np.sqrt(r1 * r1 + r2 * r2 + r3 * r3)
+              return 2749.5 + np.degrees(np.arcsin(-r3 / rn)) * F, 2749.5 + np.degrees(np.arctan(-r2 / r1)) * F
+
+
+          def mercator():
+              """latitude and longitude of the middle of each square of the PNG"""
+              y = lambda a: math.degrees(math.log(math.tan(math.pi / 4 + math.radians(a) / 2)))
+              w = 750
+              h = int(round(w * (y(BOX[3]) - y(BOX[1])) / (BOX[2] - BOX[0])))
+              lo = BOX[0] + (np.arange(w) + .5) * (BOX[2] - BOX[0]) / w
+              my = y(BOX[3]) - (np.arange(h) + .5) * (y(BOX[3]) - y(BOX[1])) / h
+              return np.meshgrid(np.degrees(2 * np.arctan(np.exp(np.radians(my))) - math.pi / 2), lo, indexing="ij")
+
+
+          LA, LO = mercator()
+          ROW, COL = (np.rint(v).astype(int) for v in pixel(LA, LO))
+          R0, R1, C0, C1 = ROW.min() - 3, ROW.max() + 4, COL.min() - 3, COL.max() + 4
+
+
+          def rain(key):
+              """NOAA rain in mm/h for the box, nan = no data"""
+              with h5py.File(io.BytesIO(get(RAIN + "/" + key).content), "r") as h:
+                  c = []
+                  h.visititems(lambda n, o: c.append(n) if isinstance(o, h5py.Dataset) and len(o.shape) >= 2 and o.shape[-1] == 5500 and o.shape[-2] == 5500 and re.search(r"rrqpe|rain", n, re.I) and not re.search(r"dqf|qual|flag|lat|lon|prob", n, re.I) else None)
+                  d = h[sorted(c, key=len)[0]]
+                  x = d[(0,) * (len(d.shape) - 2) + (slice(R0, R1), slice(C0, C1))]
+                  at = {k: np.asarray(v).ravel()[0] for k, v in d.attrs.items() if k in ("scale_factor", "add_offset", "_FillValue", "missing_value")}
+                  if str(np.asarray(d.attrs.get("_Unsigned", b"")).ravel()[0]).lower().find("true") >= 0:
+                      x = x.astype("u%d" % x.dtype.itemsize)
+              y = x.astype("f4") * float(at.get("scale_factor", 1)) + float(at.get("add_offset", 0) or 0)
+              for k in ("_FillValue", "missing_value"):
+                  if k in at:
+                      y[x == np.asarray(at[k]).astype(x.dtype)] = np.nan
+              y[~np.isfinite(y) | (y < 0) | (y > 500)] = np.nan
+              return y
+
+
+          def mean11(y):
+              """mean of 5 x 5 squares (11 km), without the squares that have no data"""
+              ok = np.pad(np.isfinite(y).astype("f8"), 2)
+              v = np.pad(np.nan_to_num(y).astype("f8"), 2)
+              s = lambda a: sum(a[i:a.shape[0] - 4 + i, j:a.shape[1] - 4 + j] for i in range(5) for j in range(5))
+              return s(v) / np.maximum(s(ok), 1)
+
+
+          def steps(y):
+              v, m = np.nan_to_num(y), mean11(y)
+              k = (v >= .5).astype("u1") + (v >= 2.5)
+              k[m >= 7.5] = 3
+              k[m >= 15] = 4
+              return k
+
+
+          def make(t, key):
+              """one PNG. Result: number of squares with rain, or an error when parts are missing"""
+              y = rain(key)
+              gone = np.isnan(y[ROW - R0, COL - C0]).mean()
+              if gone > .05:
+                  raise ValueError("%.0f %% of the picture is missing" % (100 * gone))
+              k = steps(y)[ROW - R0, COL - C0]
+              b = io.BytesIO()
+              Image.fromarray(k, "L").save(b, "PNG", optimize=True)
+              with open(DIR + "/layer/" + name(t), "wb") as f:
+                  f.write(b.getvalue())
+              return int((k > 0).sum())
+
+
+          def git(*a, check=True):
+              r = subprocess.run(("git", "-C", DIR) + a, capture_output=True, text=True)
+              if check and r.returncode:
+                  # never print the address, the key of the run is in it
+                  raise OSError("git %s: %s" % (a[0], r.stderr.replace(REMOTE, "(address)")[-300:]))
+              return r
+
+
+          def start():
+              """the pictures and the log of the run before, if there are any"""
+              shutil.rmtree(DIR, ignore_errors=True)
+              r = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", "layer", REMOTE, DIR], capture_output=True, text=True)
+              old = r.returncode == 0
+              if old:
+                  shutil.rmtree(DIR + "/.git")
+              os.makedirs(DIR + "/layer", exist_ok=True)
+              say("old pictures:", len(have()), "" if old else "(no branch yet)")
+
+
+          def have():
+              return sorted(dt.datetime.strptime(f, "r_%Y%m%d_%H%M.png") for f in os.listdir(DIR + "/layer") if re.fullmatch(r"r_\d{8}_\d{4}\.png", f))
+
+
+          def publish(rows):
+              """write the list last, then one new commit in place of the old one"""
+              now = utc()
+              for t in have():
+                  if now - t > dt.timedelta(minutes=10 * KEEP + 15):
+                      os.remove(DIR + "/layer/" + name(t))
+              h = have()
+              fr = [t for t in h if h[-1] - t <= dt.timedelta(minutes=10 * (SHOW - 1))]
+              with open(DIR + "/layer/list.json", "w") as f:
+                  json.dump({"v": 1, "box": BOX, "frames": [{"t": unix(t), "f": name(t)} for t in fr]}, f, separators=(",", ":"))
+              log = DIR + "/layer/log.csv"
+              old = open(log).read().splitlines()[1:] if os.path.exists(log) else []
+              with open(log, "w") as f:
+                  f.write("\n".join([HEAD] + (old + rows)[-1000:]) + "\n")
+              with open(DIR + "/README.md", "w") as f:
+                  f.write("Probable rain around Palawan from the satellite Himawari-9, calculated by NOAA (public domain). No measurement and no warning. Made for Dual Winds, dualwinds.com\n")
+              shutil.rmtree(DIR + "/.git", ignore_errors=True)
+              git("init", "-q", "-b", "layer")
+              git("config", "user.name", "rain")
+              git("config", "user.email", "rain@users.noreply.github.com")
+              git("add", "-A")
+              git("commit", "-q", "-m", "rain clouds " + h[-1].strftime("%Y-%m-%d %H:%M UTC"))
+              for i in range(5):
+                  try:
+                      git("push", "-q", "-f", REMOTE, "layer")
+                      return
+                  except OSError as e:
+                      say(e)
+                      time.sleep(3 + 5 * i)
+              raise OSError("not saved")
+
+
+          def on_page(t):
+              """can a page already see picture t? Asked like the live map does it"""
+              try:
+                  r = S.get(RAW + "list.json", params={"n": int(time.time())}, timeout=20)
+                  return r.status_code == 200 and r.json()["frames"][-1]["t"] >= unix(t)
+              except (requests.RequestException, ValueError, KeyError, IndexError):
+                  return False
+
+
+          def main():
+              start()
+              mi = lambda a, b: "%.1f" % ((b - a).total_seconds() / 60)
+              f10 = lambda t: t.replace(minute=t.minute // 10 * 10, second=0, microsecond=0)
+              # 1) the newest picture first, then the rest of the last 3 hours
+              now = utc()
+              L = {}
+              for i in range(5):
+                  try:
+                      L.update(listed(now - dt.timedelta(hours=i)))
+                  except OSError as e:
+                      say("list", e)
+              got = set(have())
+              want = [t for t in sorted(L, reverse=True) if t not in got and now - t <= dt.timedelta(minutes=10 * SHOW + 20)]
+              rows, bad = [], {}
+
+              def one(t):
+                  try:
+                      return t, make(t, L[t][0]), ""
+                  except Exception as e:
+                      return t, 0, str(e)[:100]
+              if want:
+                  q = one(want[0])
+                  say(q)
+                  if not q[2]:
+                      publish([])
+                  with ThreadPoolExecutor(3) as ex:
+                      for q in ex.map(one, want[1:]):
+                          say(q)
+                  if have():
+                      publish([])
+              done = set(L)
+              # 2) every new picture
+              wait = []                                            # pictures that are online, but not yet seen by a page
+              while time.time() - T0 < MAX_S:
+                  try:
+                      now = utc()
+                      new = {}
+                      for h in sorted({f10(now - dt.timedelta(minutes=m)).replace(minute=0) for m in (13, 45)}):
+                          new.update(listed(h))
+                      for t in sorted(set(new) - done):
+                          key, there = new[t]
+                          try:
+                              n = make(t, key)
+                          except Exception as e:
+                              bad[t] = bad.get(t, 0) + 1
+                              say(t, "try", bad[t], str(e)[:150])
+                              if bad[t] >= 3:
+                                  done.add(t)
+                                  rows.append("%s,%s,,,%s,,,,%s" % (t, there, mi(t, there), re.sub(r"[,\n]", " ", str(e))[:80]))
+                              continue
+                          done.add(t)
+                          r, rows = rows, []
+                          publish(r)
+                          up = utc()
+                          say(t, "online after", mi(t, up), "minutes, squares with rain", n)
+                          wait.append((t, there, up, n))
+                      for w in list(wait):
+                          t, there, up, n = w
+                          if on_page(t):
+                              rows.append("%s,%s,%s,%s,%s,%s,%s,%d," % (t, there, up.isoformat(" ", "seconds"), utc().isoformat(" ", "seconds"), mi(t, there), mi(t, up), mi(t, utc()), n))
+                              wait.remove(w)
+                          elif utc() - up > dt.timedelta(minutes=9):
+                              rows.append("%s,%s,%s,,%s,%s,,%d,not seen on the page in 9 minutes" % (t, there, up.isoformat(" ", "seconds"), mi(t, there), mi(t, up), n))
+                              wait.remove(w)
+                  except Exception:
+                      say(traceback.format_exc()[-600:].replace(REMOTE, "(address)"))
+                  time.sleep(PAUSE)
+              if rows and have():
+                  publish(rows)
+              say("end of this part")
+
+
+          if __name__ == "__main__":
+              main()
+          LAYEREND
+          python3 -u /tmp/layer.py
