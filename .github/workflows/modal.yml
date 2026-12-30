@@ -1,0 +1,304 @@
+# Sends the job "rain clouds" to modal.com, where it starts by itself every 10 minutes. This file only sends it and starts it once as a test.
+# Secrets needed (Settings, Secrets and variables, Actions): MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, LAYER_KEY
+name: modal
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/modal.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: modal
+jobs:
+  modal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: send it to Modal and start it once
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          LAYER_KEY: ${{ secrets.LAYER_KEY }}
+        run: |
+          for k in MODAL_TOKEN_ID MODAL_TOKEN_SECRET LAYER_KEY; do
+            if [ -z "${!k}" ]; then echo "::error::The secret $k is missing or has another name"; exit 1; fi
+          done
+          # a space or a new line at the end of a copied key makes it useless
+          export MODAL_TOKEN_ID="$(printf %s "$MODAL_TOKEN_ID" | tr -d '[:space:]')"
+          export MODAL_TOKEN_SECRET="$(printf %s "$MODAL_TOKEN_SECRET" | tr -d '[:space:]')"
+          export LAYER_KEY="$(printf %s "$LAYER_KEY" | tr -d '[:space:]')"
+          case "$MODAL_TOKEN_ID" in ak-*) ;; *) echo "::error::MODAL_TOKEN_ID must begin with ak-"; exit 1;; esac
+          case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET must begin with as-"; exit 1;; esac
+          case "$LAYER_KEY" in github_pat_*) ;; *) echo "::error::LAYER_KEY must begin with github_pat_"; exit 1;; esac
+          pip install --quiet modal
+          cat > /tmp/rain_modal.py <<'MODALEND'
+          # Rain clouds for the live map of Dual Winds, runs on modal.com every 10 minutes (minute 6, 16, 26 ...).
+          # Data: NOAA Open Data Dissemination, bucket noaa-enterprise-rainrate-pds (Himawari-9). Probable rain, no measurement.
+          # Result on GitHub: a branch with ONE commit only: layer/list.json, layer/r_*.png (last 3 hours), layer/log.csv.
+          # While the test on GitHub (layer.yml) is running, this job writes into the branch "layer2". When the pictures there
+          # are older than 45 minutes, it takes over the branch "layer", which the map reads.
+          # PNG: 8 bit gray, Web Mercator, first row = north. 0 = no rain seen, 1 = 0.5, 2 = 2.5, 3 = 7.5, 4 = 15 mm/h and more. 3 and 4 from the mean of 11 km.
+          import datetime as dt, io, json, math, os, re, shutil, subprocess, time
+          import modal
+
+          app = modal.App("rain-clouds")
+          image = modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("h5py", "numpy", "requests", "pillow")
+          with image.imports():
+              import h5py, numpy as np, requests
+              from PIL import Image
+
+          RAIN = os.environ.get("RAIN_BASE", "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com")
+          REPO = "esetleges/palawan-rain"
+          BOX = [112.5, 4, 126, 16]                               # west, south, east, north
+          KEEP, SHOW = 24, 19                                     # pictures in the folder (4 hours), pictures in the list (3 hours)
+          NEVER = {"0240", "1440"}                                # UTC, the satellite makes no picture at these times
+          DIR = "/tmp/pub"
+          F = 20466275 / 65536
+          utc = lambda: dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+          unix = lambda t: int(t.replace(tzinfo=dt.timezone.utc).timestamp())
+          name = lambda t: t.strftime("r_%Y%m%d_%H%M.png")
+          HEAD = "picture_utc,file_there_utc,online_utc,minutes_file,minutes_online,rain_squares,work_seconds,remark"
+
+
+          def say(*a):
+              print(utc().strftime("%H:%M:%S"), *a, flush=True)
+
+
+          def get(url, tries=4, **k):
+              err = ""
+              for i in range(tries):
+                  try:
+                      r = requests.get(url, timeout=60, **k)
+                      if r.status_code == 200:
+                          return r
+                      err = "HTTP %d" % r.status_code
+                      if r.status_code in (403, 404):
+                          break
+                  except requests.RequestException as e:
+                      err = str(e)[:120]
+                  time.sleep(1 + 3 * i)
+              raise OSError(err)
+
+
+          def listed(t):
+              """picture time -> (name, time when NOAA had the file), one folder for each hour, the newest version wins"""
+              x = get(RAIN + "/?list-type=2&max-keys=1000&prefix=Himawari-9/AHI-L2-FLDK-RainfallRate/" + t.strftime("%Y/%m/%d/%H/")).text
+              out = {}
+              for a, b in sorted(re.findall(r"<Key>([^<]+\.nc)</Key>\s*<LastModified>([^<]+)</LastModified>", x, re.S)):
+                  m = re.search(r"_s(\d{12})", a)
+                  if m:
+                      out[dt.datetime.strptime(m[1], "%Y%m%d%H%M")] = (a, dt.datetime.strptime(b[:19], "%Y-%m-%dT%H:%M:%S"))
+              return out
+
+
+          def pixel(lat, lon):
+              """row and column (from 0) in the full disk of 5500 x 5500, for whole tables"""
+              la, lo = np.radians(lat), np.radians(lon - 140.7)
+              c = np.arctan(0.993305616 * np.tan(la))
+              r = 6356.7523 / np.sqrt(1 - 0.00669438444 * np.cos(c) ** 2)
+              r1 = 42164 - r * np.cos(c) * np.cos(lo)
+              r2, r3 = -r * np.cos(c) * np.sin(lo), r * np.sin(c)
+              rn = np.sqrt(r1 * r1 + r2 * r2 + r3 * r3)
+              return 2749.5 + np.degrees(np.arcsin(-r3 / rn)) * F, 2749.5 + np.degrees(np.arctan(-r2 / r1)) * F
+
+
+          def mercator():
+              """latitude and longitude of the middle of each square of the PNG"""
+              y = lambda a: math.degrees(math.log(math.tan(math.pi / 4 + math.radians(a) / 2)))
+              w = 750
+              h = int(round(w * (y(BOX[3]) - y(BOX[1])) / (BOX[2] - BOX[0])))
+              lo = BOX[0] + (np.arange(w) + .5) * (BOX[2] - BOX[0]) / w
+              my = y(BOX[3]) - (np.arange(h) + .5) * (y(BOX[3]) - y(BOX[1])) / h
+              return np.meshgrid(np.degrees(2 * np.arctan(np.exp(np.radians(my))) - math.pi / 2), lo, indexing="ij")
+
+
+          def grid():
+              global ROW, COL, R0, R1, C0, C1
+              LA, LO = mercator()
+              ROW, COL = (np.rint(v).astype(int) for v in pixel(LA, LO))
+              R0, R1, C0, C1 = ROW.min() - 3, ROW.max() + 4, COL.min() - 3, COL.max() + 4
+
+
+          def rain(key):
+              """NOAA rain in mm/h for the box, nan = no data"""
+              with h5py.File(io.BytesIO(get(RAIN + "/" + key).content), "r") as h:
+                  c = []
+                  h.visititems(lambda n, o: c.append(n) if isinstance(o, h5py.Dataset) and len(o.shape) >= 2 and o.shape[-1] == 5500 and o.shape[-2] == 5500 and re.search(r"rrqpe|rain", n, re.I) and not re.search(r"dqf|qual|flag|lat|lon|prob", n, re.I) else None)
+                  d = h[sorted(c, key=len)[0]]
+                  x = d[(0,) * (len(d.shape) - 2) + (slice(R0, R1), slice(C0, C1))]
+                  at = {k: np.asarray(v).ravel()[0] for k, v in d.attrs.items() if k in ("scale_factor", "add_offset", "_FillValue", "missing_value")}
+                  if str(np.asarray(d.attrs.get("_Unsigned", b"")).ravel()[0]).lower().find("true") >= 0:
+                      x = x.astype("u%d" % x.dtype.itemsize)
+              y = x.astype("f4") * float(at.get("scale_factor", 1)) + float(at.get("add_offset", 0) or 0)
+              for k in ("_FillValue", "missing_value"):
+                  if k in at:
+                      y[x == np.asarray(at[k]).astype(x.dtype)] = np.nan
+              y[~np.isfinite(y) | (y < 0) | (y > 500)] = np.nan
+              return y
+
+
+          def mean11(y):
+              """mean of 5 x 5 squares (11 km), without the squares that have no data"""
+              ok = np.pad(np.isfinite(y).astype("f8"), 2)
+              v = np.pad(np.nan_to_num(y).astype("f8"), 2)
+              s = lambda a: sum(a[i:a.shape[0] - 4 + i, j:a.shape[1] - 4 + j] for i in range(5) for j in range(5))
+              return s(v) / np.maximum(s(ok), 1)
+
+
+          def steps(y):
+              v, m = np.nan_to_num(y), mean11(y)
+              k = (v >= .5).astype("u1") + (v >= 2.5)
+              k[m >= 7.5] = 3
+              k[m >= 15] = 4
+              return k
+
+
+          def make(t, key):
+              """one PNG. Result: number of squares with rain, or an error when parts are missing"""
+              y = rain(key)
+              gone = np.isnan(y[ROW - R0, COL - C0]).mean()
+              if gone > .05:
+                  raise ValueError("%.0f %% of the picture is missing" % (100 * gone))
+              k = steps(y)[ROW - R0, COL - C0]
+              b = io.BytesIO()
+              Image.fromarray(k, "L").save(b, "PNG", optimize=True)
+              with open(DIR + "/layer/" + name(t), "wb") as f:
+                  f.write(b.getvalue())
+              return int((k > 0).sum())
+
+
+          def git(*a, check=True):
+              r = subprocess.run(("git", "-C", DIR) + a, capture_output=True, text=True)
+              if check and r.returncode:
+                  # never print the address, the key of the run is in it
+                  raise OSError("git %s: %s" % (a[0], r.stderr.replace(remote(), "(address)")[-300:]))
+              return r
+
+
+          def remote():
+              return os.environ.get("LAYER_REMOTE") or "https://x-access-token:%s@github.com/%s.git" % (os.environ["LAYER_KEY"].strip(), REPO)
+
+
+          def load(branch):
+              """the state of a branch. Result: newest picture and who made it"""
+              shutil.rmtree(DIR, ignore_errors=True)
+              r = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", branch, remote(), DIR], capture_output=True, text=True)
+              if r.returncode:
+                  e = r.stderr.replace(remote(), "(address)")
+                  if "not found" not in e.lower() or "Remote branch" not in e:
+                      raise OSError("GitHub: " + e[-300:])
+                  os.makedirs(DIR + "/layer", exist_ok=True)
+                  return None, ""
+              shutil.rmtree(DIR + "/.git")
+              os.makedirs(DIR + "/layer", exist_ok=True)
+              try:
+                  q = json.load(open(DIR + "/layer/list.json"))
+                  return have()[-1], q.get("by", "")
+              except (OSError, ValueError, IndexError):
+                  return None, ""
+
+
+          def have():
+              return sorted(dt.datetime.strptime(f, "r_%Y%m%d_%H%M.png") for f in os.listdir(DIR + "/layer") if re.fullmatch(r"r_\d{8}_\d{4}\.png", f))
+
+
+          def publish(rows, branch):
+              """write the list last, then one new commit in place of the old one"""
+              now = utc()
+              for t in have():
+                  if now - t > dt.timedelta(minutes=10 * KEEP + 15):
+                      os.remove(DIR + "/layer/" + name(t))
+              h = have()
+              fr = [t for t in h if h[-1] - t <= dt.timedelta(minutes=10 * (SHOW - 1))]
+              with open(DIR + "/layer/list.json", "w") as f:
+                  json.dump({"v": 1, "by": "modal", "box": BOX, "frames": [{"t": unix(t), "f": name(t)} for t in fr]}, f, separators=(",", ":"))
+              log = DIR + "/layer/log.csv"
+              old = open(log).read().splitlines()[1:] if os.path.exists(log) else []
+              with open(log, "w") as f:
+                  f.write("\n".join([HEAD] + (old + rows)[-1000:]) + "\n")
+              with open(DIR + "/README.md", "w") as f:
+                  f.write("Probable rain around Palawan from the satellite Himawari-9, calculated by NOAA (public domain). No measurement and no warning. Made for Dual Winds, dualwinds.com\n")
+              shutil.rmtree(DIR + "/.git", ignore_errors=True)
+              git("init", "-q", "-b", branch)
+              git("config", "user.name", "rain")
+              git("config", "user.email", "rain@users.noreply.github.com")
+              git("add", "-A")
+              git("commit", "-q", "-m", "rain clouds " + h[-1].strftime("%Y-%m-%d %H:%M UTC"))
+              for i in range(5):
+                  try:
+                      git("push", "-q", "-f", remote(), branch)
+                      return
+                  except OSError as e:
+                      say(e)
+                      time.sleep(3 + 5 * i)
+              raise OSError("not saved")
+
+
+          def work():
+              t0 = time.time()
+              grid()
+              mi = lambda a, b: "%.1f" % ((b - a).total_seconds() / 60)
+              age = lambda t: utc() - t
+              # which branch: "layer" when it is mine already or when the test on GitHub has stopped
+              new, by = load("layer")
+              branch = "layer"
+              if new and by != "modal" and age(new) < dt.timedelta(minutes=45):
+                  branch = "layer2"
+                  load(branch)
+              log = DIR + "/layer/log.csv"
+              if os.path.exists(log) and not open(log).readline().startswith(HEAD[:60]):
+                  os.remove(log)                                   # the log of the other program has other columns
+              old = open(log).read().splitlines()[1:] if os.path.exists(log) else []
+              bad = {}
+              for x in old:
+                  if not x.endswith(","):
+                      bad[x[:19]] = bad.get(x[:19], 0) + 1
+              # what does NOAA have? The newest picture is there after 15 to 16 minutes: wait a moment for it
+              now = utc()
+              first = now.replace(minute=now.minute // 10 * 10, second=0, microsecond=0) - dt.timedelta(minutes=10)
+              got = set(have())
+              L = {}
+              for i in range(1 if len(got) >= SHOW - 1 else 4, -1, -1):
+                  L.update(listed(now - dt.timedelta(hours=i)))
+              n = 0
+              while first not in L and first.strftime("%H%M") not in NEVER and n < WAIT:
+                  time.sleep(8)
+                  n += 1
+                  L.update(listed(first))
+              want = [t for t in sorted(L, reverse=True) if t not in got and age(t) <= dt.timedelta(minutes=10 * SHOW + 20) and bad.get(str(t), 0) < 2]
+              rows = []
+              for t in want:
+                  try:
+                      q, e = make(t, L[t][0]), ""
+                  except Exception as x:
+                      q, e = 0, re.sub(r"[,\n]", " ", str(x))[:80]
+                  rows.append([t, L[t][1], q, e])
+                  say(t, q, e)
+              if not any(not r[3] for r in rows) and not (rows and have()):
+                  say("nothing new", branch)
+                  return "nothing new"
+              # the time "online" is the moment just before saving, saving takes about 2 seconds
+              up = utc()
+              publish(["%s,%s,%s,%s,%s,%d,%.0f,%s" % (t, a, up.isoformat(" ", "seconds"), mi(t, a), mi(t, up), q, time.time() - t0, e) for t, a, q, e in reversed(rows)], branch)
+              s = "%s: %d new, newest %s UTC, %.1f minutes old, work %.0f s" % (branch, sum(not r[3] for r in rows), have()[-1].strftime("%H:%M"), age(have()[-1]).total_seconds() / 60, time.time() - t0)
+              say(s)
+              return s
+
+
+          WAIT = int(os.environ.get("LAYER_WAIT", 9))
+
+
+          # small and short, so that it stays below 1 dollar a month. "max_containers" = never two at the same time
+          @app.function(image=image, schedule=modal.Cron("6-59/10 * * * *"), secrets=[modal.Secret.from_dict({"LAYER_KEY": os.environ.get("LAYER_KEY", "")})],
+                        cpu=0.125, memory=384, timeout=240, max_containers=1, scaledown_window=2)
+          def tick():
+              return work()
+
+
+          @app.local_entrypoint()
+          def main():
+              print("RESULT", tick.remote())
+          MODALEND
+          cd /tmp
+          modal deploy rain_modal.py
+          modal run rain_modal.py
