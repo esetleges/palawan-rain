@@ -1,22 +1,34 @@
 # Live test, technical part, until January 14, 2027: do the new satellite pictures come fast enough? Every 20 minutes by day. Nothing of it is on the site.
-# FIRST upload live_model.npz to the main page of the project (Add file, Upload files), THEN save this file. It tests itself once (out_live/selftest.txt) and starts by itself every morning.
+# Version 3: it starts itself every morning about 06:30 (Palawan), because GitHub forgets the times of its own clock.
+# BEFORE saving this file: Settings, Environments, New environment, name: night, Wait timer: 180, Save protection rules.
 name: live
+run-name: ${{ inputs.step == 'wait' && 'night wait' || 'live day' }}
 on:
   push:
     paths: [".github/workflows/live.yml"]
   workflow_dispatch:
+    inputs:
+      step:
+        description: "leave empty"
+        required: false
+        default: ""
   schedule:
-    # GitHub starts often hours late or forgets a start. So it is asked every 30 minutes, 06:07 to 15:37 in Palawan.
-    # Only one run works, one waits and takes over, the others are cancelled (grey, that is normal)
+    # only as a reserve, 06:07 to 07:37 in Palawan
     - cron: "7,37 22,23 * * *"
-    - cron: "7,37 0-7 * * *"
 permissions:
   contents: write
-concurrency: live
 jobs:
   live:
+    if: ${{ inputs.step != 'wait' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    concurrency: live
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        # 1 = morning until 12:20, 2 = afternoon, 3 = reserve if one of them broke
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,7 +40,7 @@ jobs:
       - run: pip install --quiet h5py numpy requests
       - name: pictures and chance of rain
         env:
-          LIVE_TEST: ${{ github.event_name != 'schedule' && '1' || '0' }}
+          LIVE_TEST: ${{ github.event_name != 'schedule' && inputs.step != 'day' && matrix.part == 1 && '1' || '0' }}
         run: |
           cat > /tmp/live.py <<'LIVEEND'
           # Live test (technical part, January 2027): chance of rain within 10 km in the next hour (20 to 80 minutes after the picture), for 9 places in Palawan, by day.
@@ -558,3 +570,72 @@ jobs:
               live(MODEL)
           LIVEEND
           python3 -u -W ignore /tmp/live.py
+  night:
+    # waits without using a computer (timer of the environment "night"), then starts the next morning
+    needs: live
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    environment: night
+    permissions:
+      actions: write
+    steps:
+      - name: wait for the morning
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat > /tmp/night.py <<'NIGHTEND'
+          # Starts the live test about 06:30 in the morning, until January 14, 2027
+          import datetime as dt, json, os, random, subprocess, sys, time
+
+          REPO, LAST = os.environ["REPO"], dt.date(2027, 1, 14)
+          now = lambda: dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=8)
+
+
+          def gh(*a):
+              return subprocess.run(["gh", *a], check=True, capture_output=True, text=True).stdout
+
+
+          def started_today():
+              """was a day already started since 05:00 of this morning?"""
+              five = now().replace(hour=5, minute=0, second=0, microsecond=0)
+              for r in json.loads(gh("run", "list", "-R", REPO, "--workflow", "live.yml", "--limit", "60", "--json", "createdAt,displayTitle")):
+                  t = dt.datetime.strptime(r["createdAt"], "%Y-%m-%dT%H:%M:%SZ") + dt.timedelta(hours=8)
+                  if t >= five and r["displayTitle"] != "night wait":
+                      return True
+              return False
+
+
+          def start(step):
+              print("start:", step)
+              gh("workflow", "run", "live.yml", "-R", REPO, "--ref", "main", "-f", "step=" + step)
+
+
+          # without the timer this would start itself again and again
+          rules = json.loads(gh("api", "repos/%s/environments/night" % REPO)).get("protection_rules", [])
+          if max([r.get("wait_timer", 0) for r in rules] + [0]) < 60:
+              sys.exit("The wait timer is missing: Settings, Environments, night, Wait timer: 180, Save protection rules")
+
+          n = now()
+          goal = n.replace(hour=6, minute=30, second=0, microsecond=0)
+          if n > goal:
+              if n.hour < 15 and not started_today() and n.date() <= LAST:
+                  start("day")
+                  sys.exit()
+              goal += dt.timedelta(days=1)
+          if goal.date() > LAST:
+              print("the test is over, no new start")
+              sys.exit()
+          left = (goal - n).total_seconds()
+          if left > 190 * 60:
+              start("wait")
+              sys.exit()
+          # a few minutes by chance, so that two waiting jobs do not start two days
+          time.sleep(left + random.randint(0, 600))
+          if started_today():
+              print("the day is already started")
+          else:
+              start("day")
+          NIGHTEND
+          python3 -u /tmp/night.py
