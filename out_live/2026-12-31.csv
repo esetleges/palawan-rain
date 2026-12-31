@@ -198,3 +198,13 @@ picture_utc,place,files_there_utc,ready_utc,minutes,chance_rain_only,chance_merg
 2026-12-31 07:20,p16,07:34:39,07:50:12,30.2,0.0127,0.0008,0.00,without the picture 20 minutes before
 2026-12-31 07:20,p18,07:34:39,07:50:12,30.2,0.0037,0.0002,0.00,without the picture 20 minutes before
 2026-12-31 07:20,p01,07:34:39,07:50:12,30.2,0.0037,0.0001,0.00,without the picture 20 minutes before
+2026-12-31 07:40,p03,07:55:07,08:10:23,30.4,0.0176,0.0004,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p09,07:55:07,08:10:23,30.4,0.0176,0.0003,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p08,07:55:07,08:10:23,30.4,0.0176,0.0003,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p12,07:55:07,08:10:23,30.4,0.0176,0.0006,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p11,07:55:07,08:10:23,30.4,0.0176,0.0006,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p14,07:55:07,08:10:23,30.4,0.0176,0.0009,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p16,07:55:07,08:10:23,30.4,0.0176,0.0013,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p18,07:55:07,08:10:23,30.4,0.0176,0.0001,0.00,without the picture 40 minutes before
+2026-12-31 07:40,p01,07:55:07,08:10:23,30.4,0.0176,0.0001,0.00,without the picture 40 minutes before
+2026-12-31 07:00,all,,08:45:01,105.0,,,,files missing, or the run started too late
